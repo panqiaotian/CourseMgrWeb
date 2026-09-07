@@ -4667,7 +4667,7 @@ def add_learning_issue():
         db_session.close()
 
 
-@app.route('/tracking/issues/<int:issue_id>/update', methods=['POST'])
+@app.route('/tracking/issues/<int:issue_id>/update', methods=['GET', 'POST'])
 @login_required
 def update_learning_issue(issue_id):
     """更新问题进度（API）"""

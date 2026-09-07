@@ -177,10 +177,9 @@
                                     onclick="showDetailModal({{ issue.id }})">
                                 <i class="fas fa-eye"></i>
                             </button>
-                            <a href="{{ url_for('update_learning_issue', issue_id=issue.id) }}" 
-                               class="btn btn-sm btn-warning">
-                                <i class="fas fa-edit"></i>
-                            </a>
+                            <button type="button" class="btn btn-sm btn-warning" onclick="showUpdateModal({{ issue.id }})">
+                                <i class="fas fa-edit"></i> 更新
+                            </button>
                         </td>
                     </tr>
                     {% else %}
@@ -341,6 +340,90 @@ function showDetailModal(issueId) {
                 new bootstrap.Modal(document.getElementById('detailModal')).show();
             }
         });
+}
+
+function showUpdateModal(issueId) {
+    // 先获取问题详情
+    fetch(`/tracking/issues/${issueId}/detail`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                // 解析问题内容
+                const contentEl = document.createElement('div');
+                contentEl.innerHTML = data.html;
+                const issueContent = contentEl.querySelector('strong:nth-of-type(2)')?.nextSibling?.textContent?.trim() || '';
+                
+                // 创建更新模态框
+                const modalHtml = `
+                    <div class="modal fade" id="updateIssueModal" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">更新学习问题</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <input type="hidden" id="update-issue-id" value="${issueId}">
+                                    <p><strong>问题：</strong>${issueContent}</p>
+                                    <div class="mb-3">
+                                        <label class="form-label">状态</label>
+                                        <select class="form-select" id="update-issue-status">
+                                            <option value="待跟进">待跟进</option>
+                                            <option value="跟进中">跟进中</option>
+                                            <option value="已掌握">已掌握</option>
+                                            <option value="需重新评估">需重新评估</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">跟进备注</label>
+                                        <textarea class="form-control" id="update-issue-notes" rows="3" placeholder="记录本次跟进情况..."></textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                    <button type="button" class="btn btn-primary" onclick="saveIssueUpdate()">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // 添加模态框到body
+                document.body.insertAdjacentHTML('beforeend', modalHtml);
+                
+                // 显示模态框
+                const modal = new bootstrap.Modal(document.getElementById('updateIssueModal'));
+                modal.show();
+                
+                // 模态框关闭后移除
+                document.getElementById('updateIssueModal').addEventListener('hidden.bs.modal', function() {
+                    this.remove();
+                });
+            }
+        });
+}
+
+function saveIssueUpdate() {
+    const issueId = document.getElementById('update-issue-id').value;
+    const status = document.getElementById('update-issue-status').value;
+    const notes = document.getElementById('update-issue-notes').value;
+    
+    fetch(`/tracking/issues/${issueId}/update`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ status, notes })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('更新失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        alert('网络错误: ' + error);
+    });
 }
 
 function exportReport() {
