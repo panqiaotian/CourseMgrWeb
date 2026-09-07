@@ -1826,12 +1826,19 @@ def add_record():
                             db_session.add(record_student)
                             app.logger.info(f'添加学生关联: student_id={student_id_int}, attendance={attendance}')
                             
-                            # 处理学习问题记录
-                            issue_type = request.form.get(f'issue_type_{student_id}', '').strip()
-                            issue_content = request.form.get(f'issue_content_{student_id}', '').strip()
-                            issue_severity = request.form.get(f'issue_severity_{student_id}', '').strip()
-                            
-                            if issue_type and issue_content:
+                            # 处理学习问题记录（支持多个问题）
+                            issue_index = 0
+                            while True:
+                                issue_type = request.form.get(f'issue_type_{student_id}_{issue_index}', '').strip()
+                                if not issue_type:
+                                    break
+                                issue_content = request.form.get(f'issue_content_{student_id}_{issue_index}', '').strip()
+                                issue_severity = request.form.get(f'issue_severity_{student_id}_{issue_index}', '').strip()
+                                
+                                if issue_type == '不记录' or not issue_content:
+                                    issue_index += 1
+                                    continue
+                                
                                 learning_issue = LearningIssue(
                                     student_id=student_id_int,
                                     course_record_id=new_record.id,
@@ -1843,6 +1850,7 @@ def add_record():
                                 )
                                 db_session.add(learning_issue)
                                 app.logger.info(f'添加学习问题: student_id={student_id_int}, type={issue_type}, content={issue_content}')
+                                issue_index += 1
                         except (ValueError, TypeError) as e:
                             app.logger.warning(f'学生ID格式错误: {student_id}, 错误: {str(e)}')
                             # 继续处理其他学生，不中断整个过程
@@ -2250,10 +2258,6 @@ def edit_record(record_id):
                     rs.study_status = study_status
                 
                 # 处理学习问题记录（编辑时清空旧问题，重新录入）
-                issue_type = request.form.get(f'issue_type_{student_id}', '').strip()
-                issue_content = request.form.get(f'issue_content_{student_id}', '').strip()
-                issue_severity = request.form.get(f'issue_severity_{student_id}', '').strip()
-                
                 # 删除该课程原有的学习问题（保留历史问题不受影响）
                 existing_issues = db_session.query(LearningIssue).filter_by(
                     student_id=student_id, course_record_id=record.id
@@ -2261,8 +2265,19 @@ def edit_record(record_id):
                 for issue in existing_issues:
                     db_session.delete(issue)
                 
-                # 添加新问题
-                if issue_type and issue_content:
+                # 添加新问题（支持多个）
+                issue_index = 0
+                while True:
+                    issue_type = request.form.get(f'issue_type_{student_id}_{issue_index}', '').strip()
+                    if not issue_type:
+                        break
+                    issue_content = request.form.get(f'issue_content_{student_id}_{issue_index}', '').strip()
+                    issue_severity = request.form.get(f'issue_severity_{student_id}_{issue_index}', '').strip()
+                    
+                    if issue_type == '不记录' or not issue_content:
+                        issue_index += 1
+                        continue
+                    
                     learning_issue = LearningIssue(
                         student_id=student_id,
                         course_record_id=record.id,
@@ -2273,6 +2288,7 @@ def edit_record(record_id):
                         created_at=record.date
                     )
                     db_session.add(learning_issue)
+                    issue_index += 1
             
             try:
                 db_session.commit()
