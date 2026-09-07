@@ -205,25 +205,48 @@ studentSearch.addEventListener('focus', () => {
     studentDropdown.style.display = 'block';
 });
 
-studentSearch.addEventListener('input', function() {
-    const term = this.value.toLowerCase();
-    const items = studentDropdown.querySelectorAll('.dropdown-item');
-    let hasVisible = false;
+// 页面加载完成后初始化搜索功能
+document.addEventListener('DOMContentLoaded', function() {
+    // 保存原始列表项（从服务端渲染的HTML中提取）
+    const originalStudentItems = studentDropdown.innerHTML;
     
-    items.forEach(item => {
-        const name = item.getAttribute('data-name').toLowerCase();
-        item.style.display = name.includes(term) ? 'block' : 'none';
-        if (item.style.display === 'block') hasVisible = true;
+    studentSearch.addEventListener('input', function() {
+        const term = this.value.toLowerCase().trim();
+        const items = studentDropdown.querySelectorAll('.dropdown-item');
+        
+        if (!term) {
+            // 清空时恢复原始列表
+            studentDropdown.innerHTML = originalStudentItems;
+            return;
+        }
+        
+        // 过滤显示匹配的学生
+        let hasVisible = false;
+        items.forEach(item => {
+            const name = item.getAttribute('data-name') || '';
+            const show = name.toLowerCase().includes(term);
+            item.style.display = show ? 'block' : 'none';
+            if (show) hasVisible = true;
+        });
+        
+        // 如果没有匹配结果
+        if (!hasVisible) {
+            studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+        }
     });
     
-    if (!hasVisible && term !== '') {
-        studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
-    } else {
-        // 恢复原始选项
-        {% for student in students %}
-        studentDropdown.innerHTML += `<div class="dropdown-item" data-id="{{ student.id }}" data-name="{{ student.name }}">{{ student.name }} ({{ student.grade }})</div>`;
-        {% endfor %}
-    }
+    // 点击选择学生
+    studentDropdown.addEventListener('click', function(e) {
+        const item = e.target.closest('.dropdown-item');
+        if (item) {
+            const id = item.getAttribute('data-id');
+            const name = item.getAttribute('data-name');
+            studentSearch.value = name;
+            studentIdInput.value = id;
+            studentDropdown.style.display = 'none';
+            loadStudentHistory(id);
+        }
+    });
 });
 
 studentSearch.addEventListener('blur', () => {
