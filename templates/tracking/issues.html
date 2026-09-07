@@ -134,6 +134,13 @@
                             {% endif %}
                         </td>
                         <td>
+                            {% if issue.subject %}
+                            <span class="badge bg-info">{{ issue.subject }}</span>
+                            {% else %}
+                            <span class="text-muted small">独立录入</span>
+                            {% endif %}
+                        </td>
+                        <td>
                             <span class="badge bg-secondary">{{ issue.issue_type }}</span>
                             {% if issue.issue_category %}
                             <br><small class="text-muted">{{ issue.issue_category }}</small>

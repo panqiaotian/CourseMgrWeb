@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""更新 record_form.html 以支持历史学习问题加载"""
+"""更新 record_form.html 以支持历史学习问题加载（备用脚本）"""
 
 # 读取模板文件
 with open('/Users/mycore/Projects/CourseMgrWeb/templates/record_form.html', 'r', encoding='utf-8') as f:

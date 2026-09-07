@@ -4579,6 +4579,13 @@ def learning_issues():
         total = query.count()
         issues = query.order_by(LearningIssue.created_at.desc()).offset((page - 1) * per_page).limit(per_page).all()
         
+        # 为每个问题关联课程记录的科目信息
+        for issue in issues:
+            if issue.course_record:
+                issue.subject = issue.course_record.subject
+            else:
+                issue.subject = None
+        
         # 统计
         pending_count = db_session.query(LearningIssue).filter_by(status='待跟进').count()
         active_count = db_session.query(LearningIssue).filter_by(status='跟进中').count()

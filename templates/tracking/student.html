@@ -135,7 +135,12 @@
                                     {{ issue.severity }}
                                 </span>
                                 <span class="badge bg-secondary me-2">{{ issue.issue_type }}</span>
-                                <h6 class="mb-0">{{ issue.issue_content }}</h6>
+                                {% if issue.subject %}
+                                <span class="badge bg-info me-2">{{ issue.subject }}</span>
+                                {% else %}
+                                <span class="badge bg-light text-muted me-2">独立录入</span>
+                                {% endif %}
+                                <h6 class="mb-0 d-inline">{{ issue.issue_content }}</h6>
                             </div>
                             <small class="text-muted">
                                 <i class="fas fa-calendar"></i> 发现于 {{ issue.created_at.strftime('%Y-%m-%d') }}
