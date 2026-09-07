@@ -210,6 +210,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // 保存原始列表项（从服务端渲染的HTML中提取）
     const originalStudentItems = studentDropdown.innerHTML;
     
+    // 输入事件：实时过滤学生列表
     studentSearch.addEventListener('input', function() {
         const term = this.value.toLowerCase().trim();
         const items = studentDropdown.querySelectorAll('.dropdown-item');
@@ -248,6 +249,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     
+    // 失焦隐藏下拉框
     studentSearch.addEventListener('blur', () => {
         setTimeout(() => studentDropdown.style.display = 'none', 200);
     });
