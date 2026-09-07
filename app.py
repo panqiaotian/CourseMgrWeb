@@ -2347,10 +2347,16 @@ def edit_record(record_id):
         for rs in record.students:
             student_obj = db_session.get(Student, rs.student_id)
             if student_obj:
+                # 查询该学生在本课程的历史学习问题
+                issues = db_session.query(LearningIssue).filter_by(
+                    student_id=rs.student_id, course_record_id=record.id
+                ).order_by(LearningIssue.created_at.asc()).all()
+                
                 record_students.append({
                     'id': rs.student_id,
                     'name': student_obj.name,
-                    'attendance': rs.attendance
+                    'attendance': rs.attendance,
+                    'issues': [{'type': i.issue_type, 'content': i.issue_content, 'severity': i.severity} for i in issues]
                 })
         
         # 将学生数据转换为JSON格式，用于客户端分页
