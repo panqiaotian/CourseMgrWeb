@@ -50,6 +50,11 @@
                         <a class="nav-link {% if request.path == url_for('teachers') %}active{% endif %}" href="{{ url_for('teachers') }}">教师管理</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {% if request.path.startswith('/tracking') %}active{% endif %}" href="{{ url_for('learning_issues') }}">
+                            <i class="fas fa-chart-line"></i> 学习跟踪
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {% if request.path == url_for('semesters') %}active{% endif %}" href="{{ url_for('semesters') }}">学期管理</a>
                     </li>
                     {% if current_user.role == 'admin' %}

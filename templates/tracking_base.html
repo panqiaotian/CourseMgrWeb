@@ -1,0 +1,40 @@
+{% extends 'layout.html' %}
+
+{% block extra_css %}
+<style>
+    /* 学习跟踪样式 */
+    .issue-card {
+        border-left: 4px solid #ffc107;
+        transition: all 0.3s;
+    }
+    .issue-card.status-pending {
+        border-left-color: #dc3545;
+    }
+    .issue-card.status-active {
+        border-left-color: #fd7e14;
+    }
+    .issue-card.status-resolved {
+        border-left-color: #28a745;
+    }
+    .issue-card:hover {
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .stat-card {
+        border-radius: 8px;
+        transition: transform 0.2s;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+    }
+    .severity-high { color: #dc3545; font-weight: bold; }
+    .severity-medium { color: #fd7e14; font-weight: bold; }
+    .severity-low { color: #28a745; font-weight: bold; }
+    .issue-tabs .nav-link {
+        border-radius: 20px;
+        margin-right: 8px;
+    }
+    .issue-tabs .nav-link.active {
+        font-weight: bold;
+    }
+</style>
+{% endblock %}

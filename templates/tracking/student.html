@@ -1,0 +1,309 @@
+{% extends 'tracking_base.html' %}
+
+{% block title %}学生学习档案 - {{ student.name }}{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('students') }}">学生管理</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ student.name }}</li>
+            </ol>
+        </nav>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{{ url_for('add_learning_issue', student_id=student.id) }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> 录入新问题
+        </a>
+        <a href="{{ url_for('export_student_report', student_id=student.id) }}" class="btn btn-outline-secondary">
+            <i class="fas fa-download"></i> 导出报告
+        </a>
+    </div>
+</div>
+
+<!-- 学生基本信息 -->
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-user-graduate"></i> {{ student.name }} - 学习档案
+        </h6>
+        <span class="badge {% if student.enrollment_status == '在学' %}bg-success{% else %}bg-danger{% endif %}">
+            {{ student.enrollment_status }}
+        </span>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3"><strong>年级：</strong>{{ student.grade }}</div>
+            <div class="col-md-3"><strong>类型：</strong>{{ student.student_type }}</div>
+            <div class="col-md-3"><strong>性别：</strong>{{ student.gender }}</div>
+            <div class="col-md-3"><strong>入学时间：</strong>2024-09-01</div>
+        </div>
+    </div>
+</div>
+
+<!-- 学习概览统计 -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card shadow h-100">
+            <div class="card-body text-center">
+                <h5 class="text-muted">总课时</h5>
+                <h2 class="text-primary">{{ stats.total_classes }}</h2>
+                <small class="text-muted">节</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow h-100">
+            <div class="card-body text-center">
+                <h5 class="text-muted">出勤率</h5>
+                <h2 class="text-success">{{ stats.attendance_rate }}%</h2>
+                <div class="progress mt-2" style="height: 8px;">
+                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ stats.attendance_rate }}%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow h-100">
+            <div class="card-body text-center">
+                <h5 class="text-muted">作业完成率</h5>
+                <h2 class="text-info">{{ stats.homework_rate }}%</h2>
+                <div class="progress mt-2" style="height: 8px;">
+                    <div class="progress-bar bg-info" role="progressbar" style="width: {{ stats.homework_rate }}%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card shadow h-100">
+            <div class="card-body text-center">
+                <h5 class="text-muted">问题解决率</h5>
+                <h2 class="text-warning">{{ stats.resolve_rate }}%</h2>
+                <small class="text-muted">{{ stats.resolved }}/{{ stats.total_issues }}个已解决</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 问题跟踪区域 -->
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-exclamation-triangle"></i> 学习问题跟踪
+            <span class="badge bg-danger ms-2">{{ stats.pending_issues }}</span>
+            <span class="badge bg-warning text-dark ms-1">{{ stats.active_issues }}</span>
+        </h6>
+    </div>
+    <div class="card-body">
+        <!-- 问题筛选标签 -->
+        <ul class="nav nav-tabs issue-tabs mb-3">
+            <li class="nav-item">
+                <a class="nav-link {% if filter_status == 'all' %}active{% endif %}" 
+                   href="?filter=all">全部 ({{ stats.total_issues }})</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if filter_status == 'pending' %}active{% endif %}" 
+                   href="?filter=pending">待跟进 ({{ stats.pending_issues }})</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if filter_status == 'active' %}active{% endif %}" 
+                   href="?filter=active">跟进中 ({{ stats.active_issues }})</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if filter_status == 'resolved' %}active{% endif %}" 
+                   href="?filter=resolved">已解决 ({{ stats.resolved_issues }})</a>
+            </li>
+        </ul>
+
+        <!-- 问题列表 -->
+        {% if issues %}
+        <div class="issues-list">
+            {% for issue in issues %}
+            <div class="issue-card card mb-3 
+                {% if issue.status == '待跟进' %}status-pending
+                {% elif issue.status == '跟进中' %}status-active
+                {% else %}status-resolved{% endif %}">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="d-flex align-items-center mb-2">
+                                <span class="badge me-2 
+                                    {% if issue.severity == '强' %}bg-danger
+                                    {% elif issue.severity == '中' %}bg-warning text-dark
+                                    {% else %}bg-success{% endif %}">
+                                    {{ issue.severity }}
+                                </span>
+                                <span class="badge bg-secondary me-2">{{ issue.issue_type }}</span>
+                                <h6 class="mb-0">{{ issue.issue_content }}</h6>
+                            </div>
+                            <small class="text-muted">
+                                <i class="fas fa-calendar"></i> 发现于 {{ issue.created_at.strftime('%Y-%m-%d') }}
+                                {% if issue.course_record %}
+                                · <i class="fas fa-chalkboard"></i> 课程 #{{ issue.course_record.id }}
+                                {% endif %}
+                            </small>
+                            
+                            <!-- 跟进记录 -->
+                            {% if issue.follow_up_notes %}
+                            <div class="mt-2 p-2 bg-light rounded">
+                                <small><strong>跟进记录：</strong></small>
+                                <div class="mt-1">
+                                    {{ issue.follow_up_notes|replace('\n', '<br>')|safe }}
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <span class="badge 
+                                {% if issue.status == '待跟进' %}bg-danger
+                                {% elif issue.status == '跟进中' %}bg-warning text-dark
+                                {% else %}bg-success{% endif %} mb-2 d-inline-block">
+                                {{ issue.status }}
+                            </span>
+                            <br>
+                            {% if issue.status != '已掌握' %}
+                            <button type="button" class="btn btn-sm btn-primary mt-1" 
+                                    onclick="showUpdateModal({{ issue.id }}, '{{ issue.issue_content|replace("'", "\\'") }}', '{{ issue.status }}')">
+                                <i class="fas fa-edit"></i> 更新进度
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="fas fa-check-circle fa-3x mb-3"></i>
+            <p>暂无学习问题记录</p>
+            <a href="{{ url_for('add_learning_issue', student_id=student.id) }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> 录入第一个问题
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 最近课程记录 -->
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-history"></i> 最近课程记录
+        </h6>
+    </div>
+    <div class="card-body">
+        {% if recent_records %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>日期</th>
+                        <th>科目</th>
+                        <th>教师</th>
+                        <th>出勤</th>
+                        <th>作业</th>
+                        <th>学习状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in recent_records %}
+                    <tr>
+                        <td>{{ record.date.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ record.subject }}</td>
+                        <td>{{ record.teacher }}</td>
+                        <td>
+                            <span class="badge 
+                                {% if record.student_attendance in ['出席', '迟到'] %}bg-success
+                                {% elif record.student_attendance == '请假' %}bg-warning text-dark
+                                {% else %}bg-danger{% endif %}">
+                                {{ record.student_attendance }}
+                            </span>
+                        </td>
+                        <td>{{ record.student_homework or '-' }}</td>
+                        <td>{{ record.student_study or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center">暂无课程记录</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 更新问题进度模态框 -->
+<div class="modal fade" id="updateIssueModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">更新问题进度</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="update-issue-id">
+                <p><strong>问题：</strong><span id="update-issue-content"></span></p>
+                <div class="mb-3">
+                    <label class="form-label">当前状态</label>
+                    <select class="form-select" id="update-issue-status">
+                        <option value="待跟进">待跟进</option>
+                        <option value="跟进中">跟进中</option>
+                        <option value="已掌握">已掌握</option>
+                        <option value="需重新评估">需重新评估</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">跟进备注</label>
+                    <textarea class="form-control" id="update-issue-notes" rows="3" 
+                              placeholder="记录本次跟进情况..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveIssueUpdate()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showUpdateModal(issueId, content, currentStatus) {
+    document.getElementById('update-issue-id').value = issueId;
+    document.getElementById('update-issue-content').textContent = content;
+    document.getElementById('update-issue-status').value = currentStatus;
+    document.getElementById('update-issue-notes').value = '';
+    new bootstrap.Modal(document.getElementById('updateIssueModal')).show();
+}
+
+function saveIssueUpdate() {
+    const issueId = document.getElementById('update-issue-id').value;
+    const status = document.getElementById('update-issue-status').value;
+    const notes = document.getElementById('update-issue-notes').value;
+    
+    fetch(`/tracking/issues/${issueId}/update`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrf_token]').value
+        },
+        body: JSON.stringify({ status, notes })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('更新失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        alert('网络错误');
+    });
+}
+</script>
+{% endblock %}

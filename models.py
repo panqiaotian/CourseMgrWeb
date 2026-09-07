@@ -1,5 +1,5 @@
 # 包含所有Base声明和表类定义（Student/Schedule/CourseRecord等）
-from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, Time, Date, Float, Boolean
+from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, Time, Date, Float, Boolean, Text
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from datetime import datetime  # 添加datetime导入，用于created_at默认值
 
@@ -193,6 +193,38 @@ class User(Base):
     created_at = Column(Date, default=datetime.now().date)  # 账户创建时间
 
 # 添加数据库引擎和会话的定义
+
+
+class LearningIssue(Base):
+    """学生学习问题/薄弱点跟踪表"""
+    __tablename__ = 'learning_issues'
+    
+    id = Column(Integer, primary_key=True)
+    student_id = Column(Integer, ForeignKey('students.id', ondelete='CASCADE'))
+    course_record_id = Column(Integer, ForeignKey('course_records.id'), nullable=True)  # 可选关联课程
+    
+    # 问题分类
+    issue_type = Column(String, nullable=False)  # 知识点 / 题型 / 学习习惯 / 其他问题
+    issue_category = Column(String)  # 细分类别
+    issue_content = Column(String, nullable=False)  # 具体问题描述
+    
+    # 严重程度
+    severity = Column(String, default='中')  # 强 / 中 / 弱
+    
+    # 状态管理
+    status = Column(String, default='待跟进')  # 待跟进 / 跟进中 / 已掌握 / 需重新评估
+    
+    # 时间记录
+    created_at = Column(Date, default=datetime.now().date)  # 问题发现时间
+    last_updated_at = Column(Date)  # 最后更新时间
+    resolved_at = Column(Date)  # 问题解决时间
+    
+    # 跟进记录（多条记录用换行分隔）
+    follow_up_notes = Column(Text)
+    
+    # 关联关系
+    student = relationship('Student', backref='learning_issues')
+    course_record = relationship('CourseRecord', backref='learning_issues')
 
 
 class SemesterTag(Base):

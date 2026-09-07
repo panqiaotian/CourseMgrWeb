@@ -181,6 +181,28 @@
                                                 </select>
                                                 <label for="student_attendance_{{ student.id }}">{{ student.name }}</label>
                                                 <input type="hidden" name="selected_students[]" value="{{ student.id }}">
+                                                <!-- 学习问题跟踪 -->
+                                                <div class="issue-tracking mt-2 p-2 bg-light rounded small">
+                                                    <div class="mb-1">
+                                                        <label class="form-label mb-0">学习问题：</label>
+                                                        <select name="issue_type_{{ student.id }}" class="form-select form-select-sm d-inline" style="width:120px;">
+                                                            <option value="">不记录</option>
+                                                            <option value="知识点">知识点</option>
+                                                            <option value="题型">题型</option>
+                                                            <option value="学习习惯">学习习惯</option>
+                                                            <option value="其他问题">其他问题</option>
+                                                        </select>
+                                                        <input type="text" name="issue_content_{{ student.id }}" 
+                                                               class="form-control form-control-sm d-inline" 
+                                                               placeholder="具体问题描述..." style="width:180px;">
+                                                        <select name="issue_severity_{{ student.id }}" class="form-select form-select-sm d-inline ms-1" style="width:70px;">
+                                                            <option value="">-</option>
+                                                            <option value="强">强</option>
+                                                            <option value="中">中</option>
+                                                            <option value="弱">弱</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
                                             </div>
                                             <button type="button" class="btn btn-sm btn-danger remove-student" data-student-id="{{ student.id }}">
                                                 <i class="fas fa-times"></i>
@@ -203,6 +225,30 @@
                                                         <option value="缺席">缺席</option>
                                                     </select>
                                                     <label for="student_attendance_{{ student_id }}">{{ selected_student.name }}</label>
+                                                    <input type="hidden" name="selected_students[]" value="{{ student_id }}">
+                                                    <!-- 学习问题跟踪 -->
+                                                    <div class="issue-tracking mt-2 p-2 bg-light rounded small">
+                                                        <div class="mb-1">
+                                                            <label class="form-label mb-0">学习问题：</label>
+                                                            <select name="issue_type_{{ student_id }}" class="form-select form-select-sm d-inline" style="width:120px;">
+                                                                <option value="">不记录</option>
+                                                                <option value="知识点">知识点</option>
+                                                                <option value="题型">题型</option>
+                                                                <option value="学习习惯">学习习惯</option>
+                                                                <option value="其他问题">其他问题</option>
+                                                            </select>
+                                                            <input type="text" name="issue_content_{{ student_id }}" 
+                                                                   class="form-control form-control-sm d-inline" 
+                                                                   placeholder="具体问题描述..." style="width:180px;">
+                                                            <select name="issue_severity_{{ student_id }}" class="form-select form-select-sm d-inline ms-1" style="width:70px;">
+                                                                <option value="">-</option>
+                                                                <option value="强">强</option>
+                                                                <option value="中">中</option>
+                                                                <option value="弱">弱</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </div>
                                                     <input type="hidden" name="selected_students[]" value="{{ student_id }}">
                                                 </div>
                                                 <button type="button" class="btn btn-sm btn-danger remove-student" data-student-id="{{ student_id }}">

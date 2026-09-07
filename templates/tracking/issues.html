@@ -1,0 +1,349 @@
+{% extends 'tracking_base.html' %}
+
+{% block title %}学习问题跟踪 - 学习跟踪{% endblock %}
+
+{% block content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-clipboard-list"></i> 学习问题跟踪列表
+        </h6>
+        <div>
+            <a href="{{ url_for('add_learning_issue') }}" class="btn btn-sm btn-primary me-2">
+                <i class="fas fa-plus"></i> 录入新问题
+            </a>
+            <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#exportModal">
+                <i class="fas fa-file-export"></i> 导出报告
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- 筛选条件 -->
+        <form method="get" class="row g-3 mb-4">
+            <div class="col-md-3">
+                <select class="form-select" name="student_id">
+                    <option value="">全部学生</option>
+                    {% for student in students %}
+                    <option value="{{ student.id }}" {% if filter_student_id == student.id|string %}selected{% endif %}>
+                        {{ student.name }} ({{ student.grade }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="status">
+                    <option value="">全部状态</option>
+                    <option value="待跟进" {% if filter_status == '待跟进' %}selected{% endif %}>待跟进</option>
+                    <option value="跟进中" {% if filter_status == '跟进中' %}selected{% endif %}>跟进中</option>
+                    <option value="已掌握" {% if filter_status == '已掌握' %}selected{% endif %}>已掌握</option>
+                    <option value="需重新评估" {% if filter_status == '需重新评估' %}selected{% endif %}>需重新评估</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="type">
+                    <option value="">全部类型</option>
+                    <option value="知识点" {% if filter_type == '知识点' %}selected{% endif %}>知识点</option>
+                    <option value="题型" {% if filter_type == '题型' %}selected{% endif %}>题型</option>
+                    <option value="学习习惯" {% if filter_type == '学习习惯' %}selected{% endif %}>学习习惯</option>
+                    <option value="其他问题" {% if filter_type == '其他问题' %}selected{% endif %}>其他问题</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <input type="date" class="form-control" name="start_date" value="{{ filter_start_date }}">
+            </div>
+            <div class="col-md-2">
+                <input type="date" class="form-control" name="end_date" value="{{ filter_end_date }}">
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+        </form>
+
+        <!-- 统计摘要 -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="alert alert-info text-center mb-0">
+                    <strong>总问题数</strong><br>
+                    <span class="fs-4">{{ total }}</span>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="alert alert-danger text-center mb-0">
+                    <strong>待跟进</strong><br>
+                    <span class="fs-4">{{ pending_count }}</span>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="alert alert-warning text-center mb-0">
+                    <strong>跟进中</strong><br>
+                    <span class="fs-4">{{ active_count }}</span>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="alert alert-success text-center mb-0">
+                    <strong>已解决</strong><br>
+                    <span class="fs-4">{{ resolved_count }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 批量操作 -->
+        <div class="mb-3">
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="batchUpdateStatus('跟进中')" id="btn-batch-active" disabled>
+                <i class="fas fa-tasks"></i> 批量标记跟进中
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-success" onclick="batchUpdateStatus('已掌握')" id="btn-batch-resolved" disabled>
+                <i class="fas fa-check"></i> 批量标记已掌握
+            </button>
+            <span class="text-muted small ms-2" id="selected-count">已选 0 个</span>
+        </div>
+
+        <!-- 问题列表 -->
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">
+                            <input type="checkbox" id="select-all" onchange="toggleSelectAll(this)">
+                        </th>
+                        <th>学生</th>
+                        <th>类型</th>
+                        <th>问题内容</th>
+                        <th>严重度</th>
+                        <th>状态</th>
+                        <th>发现时间</th>
+                        <th>最后更新</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for issue in issues %}
+                    <tr>
+                        <td>
+                            <input type="checkbox" class="issue-checkbox" value="{{ issue.id }}" 
+                                   onchange="updateSelectedCount()">
+                        </td>
+                        <td>
+                            <a href="{{ url_for('student_tracking', student_id=issue.student_id) }}">
+                                {{ issue.student.name }}
+                            </a>
+                            {% if issue.student.grade %}
+                            <br><small class="text-muted">{{ issue.student.grade }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ issue.issue_type }}</span>
+                            {% if issue.issue_category %}
+                            <br><small class="text-muted">{{ issue.issue_category }}</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ issue.issue_content }}</td>
+                        <td>
+                            <span class="{% if issue.severity == '强' %}severity-high
+                                         {% elif issue.severity == '中' %}severity-medium
+                                         {% else %}severity-low{% endif %}">
+                                {% if issue.severity == '强' %}●●●○○○
+                                {% elif issue.severity == '中' %}●●●○○
+                                {% else %}●●○○○{% endif %}
+                                {{ issue.severity }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge 
+                                {% if issue.status == '待跟进' %}bg-danger
+                                {% elif issue.status == '跟进中' %}bg-warning text-dark
+                                {% elif issue.status == '已掌握' %}bg-success
+                                {% else %}bg-info{% endif %}">
+                                {{ issue.status }}
+                            </span>
+                        </td>
+                        <td>{{ issue.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            {% if issue.last_updated_at %}
+                            {{ issue.last_updated_at.strftime('%Y-%m-%d') }}
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-info" 
+                                    onclick="showDetailModal({{ issue.id }})">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <a href="{{ url_for('update_learning_issue', issue_id=issue.id) }}" 
+                               class="btn btn-sm btn-warning">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3"></i>
+                            <p>暂无学习问题记录</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        {% if total > per_page %}
+        <nav aria-label="问题列表分页">
+            <ul class="pagination justify-content-center">
+                {% set total_pages = (total + per_page - 1) // per_page %}
+                {% if page > 1 %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1&student_id={{ filter_student_id }}&status={{ filter_status }}&type={{ filter_type }}&start_date={{ filter_start_date }}&end_date={{ filter_end_date }}">首页</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page-1 }}&student_id={{ filter_student_id }}&status={{ filter_status }}&type={{ filter_type }}&start_date={{ filter_start_date }}&end_date={{ filter_end_date }}">上一页</a>
+                </li>
+                {% endif %}
+                
+                {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
+                    {% if p == page %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ p }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ p }}&student_id={{ filter_student_id }}&status={{ filter_status }}&type={{ filter_type }}&start_date={{ filter_start_date }}&end_date={{ filter_end_date }}">{{ p }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if page < total_pages %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page+1 }}&student_id={{ filter_student_id }}&status={{ filter_status }}&type={{ filter_type }}&start_date={{ filter_start_date }}&end_date={{ filter_end_date }}">下一页</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ total_pages }}&student_id={{ filter_student_id }}&status={{ filter_status }}&type={{ filter_type }}&start_date={{ filter_start_date }}&end_date={{ filter_end_date }}">末页</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 问题详情模态框 -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">问题详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detail-content">
+                <!-- 动态加载 -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 导出报告模态框 -->
+<div class="modal fade" id="exportModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">导出学习报告</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">选择学生</label>
+                    <select class="form-select" id="export-student">
+                        <option value="">全部学生</option>
+                        {% for student in students %}
+                        <option value="{{ student.id }}">{{ student.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">时间范围</label>
+                    <div class="row">
+                        <div class="col"><input type="date" class="form-control" id="export-start-date"></div>
+                        <div class="col"><input type="date" class="form-control" id="export-end-date"></div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">导出格式</label>
+                    <select class="form-select" id="export-format">
+                        <option value="csv">Excel (CSV)</option>
+                        <option value="pdf">PDF</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="export-parent-version">
+                        <label class="form-check-label" for="export-parent-version">
+                            生成家长简化版（仅显示关键指标和待办问题）
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="exportReport()">导出</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleSelectAll(checkbox) {
+    document.querySelectorAll('.issue-checkbox').forEach(cb => cb.checked = checkbox.checked);
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    const checked = document.querySelectorAll('.issue-checkbox:checked').length;
+    document.getElementById('selected-count').textContent = `已选 ${checked} 个`;
+    document.getElementById('btn-batch-active').disabled = checked === 0;
+    document.getElementById('btn-batch-resolved').disabled = checked === 0;
+}
+
+function batchUpdateStatus(status) {
+    const selected = Array.from(document.querySelectorAll('.issue-checkbox:checked')).map(cb => cb.value);
+    if (selected.length === 0) return;
+    
+    if (!confirm(`确定要将选中的 ${selected.length} 个问题标记为"${status}"吗？`)) return;
+    
+    fetch('/tracking/issues/batch-update', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ issue_ids: selected, status })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) location.reload();
+        else alert('操作失败: ' + data.message);
+    });
+}
+
+function showDetailModal(issueId) {
+    fetch(`/tracking/issues/${issueId}/detail`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('detail-content').innerHTML = data.html;
+                new bootstrap.Modal(document.getElementById('detailModal')).show();
+            }
+        });
+}
+
+function exportReport() {
+    const studentId = document.getElementById('export-student').value;
+    const startDate = document.getElementById('export-start-date').value;
+    const endDate = document.getElementById('export-end-date').value;
+    const format = document.getElementById('export-format').value;
+    const parentVersion = document.getElementById('export-parent-version').checked;
+    
+    window.location.href = `/tracking/export?student_id=${studentId}&start_date=${startDate}&end_date=${endDate}&format=${format}&parent_version=${parentVersion}`;
+}
+</script>
+{% endblock %}

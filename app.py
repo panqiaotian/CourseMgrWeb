@@ -5,7 +5,7 @@ import os
 import json
 import secrets
 from datetime import datetime, date, time
-from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, Response
+from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, Response, send_file
 from flask_wtf.csrf import CSRFProtect
 try:
     from werkzeug.urls import url_parse
@@ -174,7 +174,7 @@ from sqlalchemy.orm import sessionmaker, scoped_session
 # 导入数据模型
 import json
 from models import Base, Student, Schedule, CourseRecord, ScheduleStudent, RecordStudent, \
-    ExamRecord, StudentScore, StudentGroup, GroupStudent, Payment, CourseEnrollment, User, Teacher, SemesterTag
+    ExamRecord, StudentScore, StudentGroup, GroupStudent, Payment, CourseEnrollment, User, Teacher, SemesterTag, LearningIssue
 
 # 分页参数验证函数
 def validate_pagination_params(page, per_page, search):
@@ -1812,15 +1812,37 @@ def add_record():
                             if attendance not in valid_attendances:
                                 attendance = '出席'
                             
+                            # 获取作业情况和学习状态
+                            homework_status = request.form.get(f'student_homework_{student_id}', '')
+                            study_status = request.form.get(f'student_study_{student_id}', '')
+                            
                             record_student = RecordStudent(
                                 record_id=new_record.id,
                                 student_id=student_id_int,
                                 attendance=attendance,
-                                homework_status='',
-                                study_status=''
+                                homework_status=homework_status,
+                                study_status=study_status
                             )
                             db_session.add(record_student)
                             app.logger.info(f'添加学生关联: student_id={student_id_int}, attendance={attendance}')
+                            
+                            # 处理学习问题记录
+                            issue_type = request.form.get(f'issue_type_{student_id}', '').strip()
+                            issue_content = request.form.get(f'issue_content_{student_id}', '').strip()
+                            issue_severity = request.form.get(f'issue_severity_{student_id}', '').strip()
+                            
+                            if issue_type and issue_content:
+                                learning_issue = LearningIssue(
+                                    student_id=student_id_int,
+                                    course_record_id=new_record.id,
+                                    issue_type=issue_type,
+                                    issue_content=issue_content,
+                                    severity=issue_severity or '中',
+                                    status='待跟进',
+                                    created_at=record_date
+                                )
+                                db_session.add(learning_issue)
+                                app.logger.info(f'添加学习问题: student_id={student_id_int}, type={issue_type}, content={issue_content}')
                         except (ValueError, TypeError) as e:
                             app.logger.warning(f'学生ID格式错误: {student_id}, 错误: {str(e)}')
                             # 继续处理其他学生，不中断整个过程
@@ -2207,20 +2229,50 @@ def edit_record(record_id):
             # 更新或添加学生记录
             for student_id in student_ids:
                 attendance = request.form.get(f'student_attendance_{student_id}', '出席')
+                homework_status = request.form.get(f'student_homework_{student_id}', '')
+                study_status = request.form.get(f'student_study_{student_id}', '')
+                
                 if student_id not in existing_student_ids:
                     # 添加新学生记录
                     record_student = RecordStudent(
                         record_id=record.id,
                         student_id=student_id,
                         attendance=attendance,
-                        homework_status='',
-                        study_status=''
+                        homework_status=homework_status,
+                        study_status=study_status
                     )
                     db_session.add(record_student)
                 else:
                     # 更新现有学生记录
                     rs = next(rs for rs in existing_records if rs.student_id == student_id)
                     rs.attendance = attendance
+                    rs.homework_status = homework_status
+                    rs.study_status = study_status
+                
+                # 处理学习问题记录（编辑时清空旧问题，重新录入）
+                issue_type = request.form.get(f'issue_type_{student_id}', '').strip()
+                issue_content = request.form.get(f'issue_content_{student_id}', '').strip()
+                issue_severity = request.form.get(f'issue_severity_{student_id}', '').strip()
+                
+                # 删除该课程原有的学习问题（保留历史问题不受影响）
+                existing_issues = db_session.query(LearningIssue).filter_by(
+                    student_id=student_id, course_record_id=record.id
+                ).all()
+                for issue in existing_issues:
+                    db_session.delete(issue)
+                
+                # 添加新问题
+                if issue_type and issue_content:
+                    learning_issue = LearningIssue(
+                        student_id=student_id,
+                        course_record_id=record.id,
+                        issue_type=issue_type,
+                        issue_content=issue_content,
+                        severity=issue_severity or '中',
+                        status='待跟进',
+                        created_at=record.date
+                    )
+                    db_session.add(learning_issue)
             
             try:
                 db_session.commit()
@@ -4378,6 +4430,508 @@ def delete_semester(tag_id):
     
     flash('学期标签删除成功', 'success')
     return jsonify({'success': True})
+
+# ==================== 学生学习跟踪功能 ====================
+
+@app.route('/tracking/<int:student_id>')
+@login_required
+def student_tracking(student_id):
+    """学生学习档案页"""
+    db_session = Session()
+    try:
+        student = db_session.get(Student, student_id)
+        if not student:
+            flash('学生不存在', 'danger')
+            return redirect(url_for('students'))
+        
+        # 统计计算
+        total_classes = db_session.query(RecordStudent).filter_by(student_id=student_id).count()
+        
+        # 出勤率计算
+        present_count = db_session.query(RecordStudent).filter(
+            RecordStudent.student_id == student_id,
+            RecordStudent.attendance.in_(['出席', '迟到'])
+        ).count()
+        attendance_rate = round(present_count / total_classes * 100, 1) if total_classes > 0 else 0
+        
+        # 作业完成率计算
+        homework_total = db_session.query(RecordStudent).filter(
+            RecordStudent.student_id == student_id,
+            RecordStudent.homework_status != ''
+        ).count()
+        homework_done = db_session.query(RecordStudent).filter(
+            RecordStudent.student_id == student_id,
+            RecordStudent.homework_status == '已完成'
+        ).count()
+        homework_rate = round(homework_done / homework_total * 100, 1) if homework_total > 0 else 0
+        
+        # 问题统计
+        total_issues = db_session.query(LearningIssue).filter_by(student_id=student_id).count()
+        pending_issues = db_session.query(LearningIssue).filter_by(
+            student_id=student_id, status='待跟进'
+        ).count()
+        active_issues = db_session.query(LearningIssue).filter_by(
+            student_id=student_id, status='跟进中'
+        ).count()
+        resolved_issues = db_session.query(LearningIssue).filter_by(
+            student_id=student_id, status='已掌握'
+        ).count()
+        resolve_rate = round(resolved_issues / total_issues * 100, 1) if total_issues > 0 else 0
+        
+        stats = {
+            'total_classes': total_classes,
+            'attendance_rate': attendance_rate,
+            'homework_rate': homework_rate,
+            'total_issues': total_issues,
+            'pending_issues': pending_issues,
+            'active_issues': active_issues,
+            'resolved_issues': resolved_issues,
+            'resolved': resolved_issues,
+            'resolve_rate': resolve_rate
+        }
+        
+        # 作业完成率计算
+        # 获取筛选参数
+        filter_status = request.args.get('filter', 'all')
+        
+        # 查询问题列表
+        query = db_session.query(LearningIssue).filter_by(student_id=student_id)
+        if filter_status != 'all':
+            query = query.filter_by(status=filter_status)
+        issues = query.order_by(LearningIssue.created_at.desc()).all()
+        
+        # 获取最近课程记录
+        recent_records = db_session.query(CourseRecord).join(RecordStudent).filter(
+            RecordStudent.student_id == student_id
+        ).order_by(CourseRecord.date.desc()).limit(10).all()
+        
+        # 添加学生出勤和作业信息
+        for record in recent_records:
+            rs = db_session.query(RecordStudent).filter_by(
+                record_id=record.id, student_id=student_id
+            ).first()
+            record.student_attendance = rs.attendance if rs else '-'
+            record.student_homework = rs.homework_status if rs else '-'
+            record.student_study = rs.study_status if rs else '-'
+        
+        return render_template('tracking/student.html', 
+                               student=student, 
+                               stats=stats, 
+                               issues=issues,
+                               recent_records=recent_records,
+                               filter_status=filter_status)
+    finally:
+        db_session.close()
+
+
+@app.route('/tracking/issues')
+@login_required
+def learning_issues():
+    """学习问题跟踪列表页"""
+    db_session = Session()
+    try:
+        # 获取筛选参数
+        filter_student_id = request.args.get('student_id', '')
+        filter_status = request.args.get('status', '')
+        filter_type = request.args.get('type', '')
+        filter_start_date = request.args.get('start_date', '')
+        filter_end_date = request.args.get('end_date', '')
+        page = int(request.args.get('page', 1))
+        per_page = 20
+        
+        # 构建查询
+        query = db_session.query(LearningIssue)
+        
+        if filter_student_id:
+            query = query.filter_by(student_id=int(filter_student_id))
+        if filter_status:
+            query = query.filter_by(status=filter_status)
+        if filter_type:
+            query = query.filter_by(issue_type=filter_type)
+        if filter_start_date:
+            query = query.filter(LearningIssue.created_at >= datetime.strptime(filter_start_date, '%Y-%m-%d').date())
+        if filter_end_date:
+            query = query.filter(LearningIssue.created_at <= datetime.strptime(filter_end_date, '%Y-%m-%d').date())
+        
+        # 分页
+        total = query.count()
+        issues = query.order_by(LearningIssue.created_at.desc()).offset((page - 1) * per_page).limit(per_page).all()
+        
+        # 统计
+        pending_count = db_session.query(LearningIssue).filter_by(status='待跟进').count()
+        active_count = db_session.query(LearningIssue).filter_by(status='跟进中').count()
+        resolved_count = db_session.query(LearningIssue).filter_by(status='已掌握').count()
+        
+        # 获取所有学生用于筛选
+        students = db_session.query(Student).all()
+        
+        return render_template('tracking/issues.html',
+                               issues=issues,
+                               students=students,
+                               total=total,
+                               page=page,
+                               per_page=per_page,
+                               filter_student_id=filter_student_id,
+                               filter_status=filter_status,
+                               filter_type=filter_type,
+                               filter_start_date=filter_start_date,
+                               filter_end_date=filter_end_date,
+                               pending_count=pending_count,
+                               active_count=active_count,
+                               resolved_count=resolved_count)
+    finally:
+        db_session.close()
+
+
+@app.route('/tracking/issues/add', methods=['GET', 'POST'])
+@login_required
+def add_learning_issue():
+    """独立录入学习问题"""
+    db_session = Session()
+    try:
+        if request.method == 'POST':
+            student_id = request.form.get('student_id', '').strip()
+            issue_type = request.form.get('issue_type', '').strip()
+            issue_content = request.form.get('issue_content', '').strip()
+            severity = request.form.get('severity', '中')
+            course_record_id = request.form.get('course_record_id', '').strip()
+            notes = request.form.get('notes', '').strip()
+            
+            if not student_id or not issue_type or not issue_content:
+                flash('请填写完整信息', 'warning')
+                return redirect(url_for('add_learning_issue'))
+            
+            # 创建问题记录
+            issue = LearningIssue(
+                student_id=int(student_id),
+                issue_type=issue_type,
+                issue_content=issue_content,
+                severity=severity,
+                status='待跟进',
+                created_at=datetime.now().date(),
+                follow_up_notes=notes
+            )
+            
+            if course_record_id:
+                issue.course_record_id = int(course_record_id)
+            
+            db_session.add(issue)
+            db_session.commit()
+            
+            flash('问题录入成功', 'success')
+            
+            # 继续录入或返回
+            continue_add = request.form.get('continue_add', '')
+            if continue_add:
+                return redirect(url_for('add_learning_issue'))
+            else:
+                return redirect(url_for('learning_issues'))
+        
+        # GET请求：显示表单
+        students = db_session.query(Student).all()
+        recent_records = db_session.query(CourseRecord).order_by(CourseRecord.date.desc()).limit(20).all()
+        
+        return render_template('tracking/add_issue.html',
+                               students=students,
+                               recent_records=recent_records)
+    finally:
+        db_session.close()
+
+
+@app.route('/tracking/issues/<int:issue_id>/update', methods=['POST'])
+@login_required
+def update_learning_issue(issue_id):
+    """更新问题进度（API）"""
+    db_session = Session()
+    try:
+        data = request.get_json()
+        issue = db_session.get(LearningIssue, issue_id)
+        
+        if not issue:
+            return jsonify({'success': False, 'message': '问题不存在'}), 404
+        
+        # 更新状态
+        if 'status' in data:
+            issue.status = data['status']
+            issue.last_updated_at = datetime.now().date()
+            if data['status'] == '已掌握':
+                issue.resolved_at = datetime.now().date()
+        
+        # 追加跟进备注
+        if 'notes' in data and data['notes']:
+            if issue.follow_up_notes:
+                issue.follow_up_notes += f"\n\n{datetime.now().strftime('%Y-%m-%d')} {data['notes']}"
+            else:
+                issue.follow_up_notes = f"{datetime.now().strftime('%Y-%m-%d')} {data['notes']}"
+        
+        db_session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db_session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        db_session.close()
+
+
+@app.route('/tracking/issues/batch-update', methods=['POST'])
+@login_required
+def batch_update_issues():
+    """批量更新问题状态（API）"""
+    db_session = Session()
+    try:
+        data = request.get_json()
+        issue_ids = data.get('issue_ids', [])
+        status = data.get('status', '')
+        
+        if not issue_ids or not status:
+            return jsonify({'success': False, 'message': '参数错误'}), 400
+        
+        updated = 0
+        for issue_id in issue_ids:
+            issue = db_session.get(LearningIssue, issue_id)
+            if issue:
+                issue.status = status
+                issue.last_updated_at = datetime.now().date()
+                if status == '已掌握':
+                    issue.resolved_at = datetime.now().date()
+                updated += 1
+        
+        db_session.commit()
+        return jsonify({'success': True, 'updated': updated})
+    except Exception as e:
+        db_session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        db_session.close()
+
+
+@app.route('/tracking/issues/<int:issue_id>/detail')
+@login_required
+def get_issue_detail(issue_id):
+    """获取问题详情（API）"""
+    db_session = Session()
+    try:
+        issue = db_session.get(LearningIssue, issue_id)
+        if not issue:
+            return jsonify({'success': False, 'message': '问题不存在'}), 404
+        
+        # 根据状态选择颜色
+        status_class = 'bg-danger' if issue.status == '待跟进' else 'bg-warning text-dark' if issue.status == '跟进中' else 'bg-success'
+        severity_text_class = 'text-danger' if issue.severity == '强' else 'text-warning' if issue.severity == '中' else 'text-success'
+        severity_dots = '●●●○○○' if issue.severity == '强' else '●●●○○' if issue.severity == '中' else '●●○○○'
+        category_badge = f'<span class="badge bg-info ms-2">{issue.issue_category}</span>' if issue.issue_category else ''
+        
+        follow_up_html = ''
+        if issue.follow_up_notes:
+            follow_up_html = '''
+            <div class="mb-3">
+                <strong>跟进记录：</strong>
+                <div class="mt-1 p-2 bg-light rounded" style="white-space: pre-wrap;">{}</div>
+            </div>
+            '''.format(issue.follow_up_notes.replace('\n', '<br>'))
+        
+        html = f'''
+        <div class="mb-3">
+            <strong>学生：</strong>{issue.student.name} ({issue.student.grade})
+        </div>
+        <div class="mb-3">
+            <strong>类型：</strong><span class="badge bg-secondary">{issue.issue_type}</span>
+            {category_badge}
+        </div>
+        <div class="mb-3">
+            <strong>问题内容：</strong><br>{issue.issue_content}
+        </div>
+        <div class="mb-3">
+            <strong>严重程度：</strong>
+            <span class="{severity_text_class}">
+                {severity_dots} {issue.severity}
+            </span>
+        </div>
+        <div class="mb-3">
+            <strong>状态：</strong>
+            <span class="badge {status_class}">
+                {issue.status}
+            </span>
+        </div>
+        <div class="mb-3">
+            <strong>发现时间：</strong>{issue.created_at.strftime('%Y-%m-%d')}
+        </div>
+        {follow_up_html}
+        '''
+        
+        return jsonify({'success': True, 'html': html})
+    finally:
+        db_session.close()
+
+
+@app.route('/tracking/issues/student/<int:student_id>/recent')
+@login_required
+def get_student_recent_issues(student_id):
+    """获取学生最近问题（API）"""
+    db_session = Session()
+    try:
+        issues = db_session.query(LearningIssue).filter_by(
+            student_id=student_id
+        ).order_by(LearningIssue.created_at.desc()).limit(10).all()
+        
+        return jsonify({
+            'success': True,
+            'issues': [{'issue_type': i.issue_type, 'issue_content': i.issue_content} for i in issues],
+            'more_url': url_for('student_tracking', student_id=student_id)
+        })
+    finally:
+        db_session.close()
+
+
+@app.route('/tracking/export')
+@login_required
+def export_student_report():
+    """导出学生学习报告"""
+    db_session = Session()
+    try:
+        student_id = request.args.get('student_id', '')
+        start_date = request.args.get('start_date', '')
+        end_date = request.args.get('end_date', '')
+        fmt = request.args.get('format', 'csv')
+        parent_version = request.args.get('parent_version', 'false') == 'true'
+        
+        # 查询数据
+        query = db_session.query(LearningIssue)
+        if student_id:
+            query = query.filter_by(student_id=int(student_id))
+        if start_date:
+            query = query.filter(LearningIssue.created_at >= datetime.strptime(start_date, '%Y-%m-%d').date())
+        if end_date:
+            query = query.filter(LearningIssue.created_at <= datetime.strptime(end_date, '%Y-%m-%d').date())
+        
+        issues = query.all()
+        
+        if fmt == 'pdf':
+            # 简单PDF导出（使用HTML转PDF）
+            from reportlab.lib.pagesizes import A4
+            from reportlab.pdfgen import canvas
+            from reportlab.lib.units import cm
+            
+            filename = f'学生学习报告_{datetime.now().strftime("%Y%m%d")}.pdf'
+            filepath = f'/tmp/{filename}'
+            
+            c = canvas.Canvas(filepath, pagesize=A4)
+            width, height = A4
+            
+            # 标题
+            c.setFont("Helvetica-Bold", 18)
+            c.drawString(2*cm, height - 2*cm, "学生学习跟踪报告")
+            
+            # 问题列表
+            c.setFont("Helvetica", 10)
+            y = height - 3*cm
+            for issue in issues[:30]:  # 限制30条
+                if y < 2*cm:
+                    c.showPage()
+                    c.setFont("Helvetica", 10)
+                    y = height - 2*cm
+                
+                c.drawString(2*cm, y, f"- {issue.student.name}: {issue.issue_content}")
+                y -= 0.5*cm
+            
+            c.save()
+            
+            return send_file(filepath, as_attachment=True, download_name=filename)
+        
+        else:  # CSV/Excel
+            import csv
+            from io import StringIO
+            
+            output = StringIO()
+            writer = csv.writer(output)
+            
+            if parent_version:
+                # 家长简化版
+                writer.writerow(['学生姓名', '年级', '出勤率', '作业完成率', '待跟进问题', '问题分析'])
+                
+                if student_id:
+                    student = db_session.get(Student, int(student_id))
+                    issues_list = [i for i in issues if i.status in ['待跟进', '跟进中']]
+                    writer.writerow([
+                        student.name,
+                        student.grade,
+                        f"{stats['attendance_rate']}%",
+                        f"{stats['homework_rate']}%",
+                        len(issues_list),
+                        '; '.join([i.issue_content for i in issues_list[:3]])
+                    ])
+                else:
+                    # 所有学生汇总
+                    students = db_session.query(Student).all()
+                    for student in students:
+                        s_issues = [i for i in issues if i.student_id == student.id and i.status in ['待跟进', '跟进中']]
+                        if s_issues:
+                            writer.writerow([
+                                student.name,
+                                student.grade,
+                                '-',
+                                '-',
+                                len(s_issues),
+                                '; '.join([i.issue_content for i in s_issues[:3]])
+                            ])
+            else:
+                # 标准完整版
+                writer.writerow(['学生姓名', '年级', '问题类型', '问题内容', '严重度', '状态', '发现时间', '跟进备注'])
+                for issue in issues:
+                    writer.writerow([
+                        issue.student.name,
+                        issue.student.grade,
+                        issue.issue_type,
+                        issue.issue_content,
+                        issue.severity,
+                        issue.status,
+                        issue.created_at.strftime('%Y-%m-%d'),
+                        issue.follow_up_notes[:50] if issue.follow_up_notes else ''
+                    ])
+            
+            output.seek(0)
+            filename = f'学习问题报告_{datetime.now().strftime("%Y%m%d")}.csv'
+            return Response(output.getvalue(), mimetype='text/csv', headers={'Content-Disposition': f'attachment;filename={filename}'})
+            
+    except Exception as e:
+        flash(f'导出失败: {str(e)}', 'danger')
+        return redirect(url_for('learning_issues'))
+    finally:
+        db_session.close()
+
+
+@app.route('/api/tracking/<int:student_id>/progress')
+@login_required
+def get_student_progress(student_id):
+    """获取学生学习进度数据（API，用于图表）"""
+    db_session = Session()
+    try:
+        # 获取最近30天的数据
+        thirty_days_ago = (datetime.now().date() - timedelta(days=30)).isoformat()
+        
+        records = db_session.query(CourseRecord).join(RecordStudent).filter(
+            RecordStudent.student_id == student_id,
+            CourseRecord.date >= thirty_days_ago
+        ).order_by(CourseRecord.date.asc()).all()
+        
+        # 准备图表数据
+        dates = [r.date.isoformat() for r in records]
+        attendances = []
+        homework_rates = []
+        
+        for r in records:
+            rs = db_session.query(RecordStudent).filter_by(record_id=r.id, student_id=student_id).first()
+            attendances.append(1 if rs and rs.attendance in ['出席', '迟到'] else 0)
+            homework_rates.append(1 if rs and rs.homework_status == '已完成' else 0)
+        
+        return jsonify({
+            'success': True,
+            'dates': dates,
+            'attendance': attendances,
+            'homework': homework_rates
+        })
+    finally:
+        db_session.close()
 
 if __name__ == '__main__':
     # 支持通过环境变量或命令行参数指定端口

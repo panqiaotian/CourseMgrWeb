@@ -628,6 +628,36 @@ class LearningIssue(Base):
 
 ---
 
+### 问题更新接口说明
+
+| API | 方法 | 功能 |
+|-----|------|------|
+| `/tracking/issues/<int:issue_id>/update` | POST | 更新问题状态和备注 |
+| `/tracking/issues/batch-update` | POST | 批量更新问题状态 |
+| `/tracking/issues/<int:issue_id>/detail` | GET | 获取问题详情（JSON） |
+| `/tracking/issues/student/<int:student_id>/recent` | GET | 获取学生最近问题（JSON） |
+| `/tracking/export` | GET | 导出学生报告 |
+
+**请求示例：**
+
+```json
+// 更新单个问题
+POST /tracking/issues/123/update
+{
+  "status": "跟进中",
+  "notes": "学生在本节课掌握了简单题型，复杂变式仍需练习"
+}
+
+// 批量更新
+POST /tracking/issues/batch-update
+{
+  "issue_ids": [123, 124, 125],
+  "status": "已掌握"
+}
+```
+
+---
+
 ## 八、关键技术点
 
 ### 8.1 统计查询优化
