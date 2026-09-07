@@ -247,23 +247,10 @@ document.addEventListener('DOMContentLoaded', function() {
             loadStudentHistory(id);
         }
     });
-});
-
-studentSearch.addEventListener('blur', () => {
-    setTimeout(() => studentDropdown.style.display = 'none', 200);
-});
-
-studentDropdown.addEventListener('click', e => {
-    if (e.target.classList.contains('dropdown-item')) {
-        const id = e.target.getAttribute('data-id');
-        const name = e.target.getAttribute('data-name');
-        studentSearch.value = name;
-        studentIdInput.value = id;
-        studentDropdown.style.display = 'none';
-        
-        // 加载该学生历史问题
-        loadStudentHistory(id);
-    }
+    
+    studentSearch.addEventListener('blur', () => {
+        setTimeout(() => studentDropdown.style.display = 'none', 200);
+    });
 });
 
 function loadStudentHistory(studentId) {
