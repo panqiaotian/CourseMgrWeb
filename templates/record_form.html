@@ -253,12 +253,12 @@
                                                                     <option value="中">中</option>
                                                                     <option value="弱">弱</option>
                                                                 </select>
-                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="removeIssue('{{ student_id }}', 0)">
+                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue('{{ student_id }}', 0)">
                                                                     <i class="fas fa-times"></i>
                                                                 </button>
                                                             </div>
                                                         </div>
-                                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addIssue('{{ student_id }}')">
+                                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.addIssue('{{ student_id }}')">
                                                             <i class="fas fa-plus"></i> 添加问题
                                                         </button>
                                                     </div>
@@ -639,8 +639,10 @@ $(document).ready(function() {
         registerPaginationEvents();
     }
     
-    // 初始化客户端分页
-    initClientPagination();
+    // 页面加载完成后初始化
+    $(document).ready(function() {
+        initClientPagination();
+    });
     
     // 注册搜索事件
     function registerSearchEvents() {
@@ -1215,45 +1217,43 @@ function initFormSubmitHandler() {
      */
     window.addIssue = function(studentId) {
         const container = document.getElementById(`issues-container-${studentId}`);
-        if (!container) return;
+        if (!container) {
+            console.error('找不到容器:', `issues-container-${studentId}`);
+            return;
+        }
         
         // 获取当前已有的问题数量
         const existingIssues = container.querySelectorAll('.issue-entry').length;
         const newIndex = existingIssues;
         
         // 创建新的问题条目HTML
-        const issueHtml = `
-            <div class="issue-entry mb-2" data-issue-index="${newIndex}">
-                <div class="d-flex align-items-center gap-1">
-                    <select name="issue_type_${studentId}_${newIndex}" 
-                            class="form-select form-select-sm" style="width:110px;">
-                        <option value="">不记录</option>
-                        <option value="知识点">知识点</option>
-                        <option value="题型">题型</option>
-                        <option value="学习习惯">学习习惯</option>
-                        <option value="其他问题">其他问题</option>
-                    </select>
-                    <input type="text" name="issue_content_${studentId}_${newIndex}" 
-                           class="form-control form-control-sm" 
-                           placeholder="具体问题..." style="width:150px;">
-                    <select name="issue_severity_${studentId}_${newIndex}" 
-                            class="form-select form-select-sm" style="width:60px;">
-                        <option value="">-</option>
-                        <option value="强">强</option>
-                        <option value="中">中</option>
-                        <option value="弱">弱</option>
-                    </select>
-                    <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" 
-                            onclick="removeIssue('${studentId}', ${newIndex})">
-                        <i class="fas fa-times"></i>
-                    </button>
-                </div>
+        const issueHtml = `<div class="issue-entry mb-2" data-issue-index="${newIndex}">
+            <div class="d-flex align-items-center gap-1">
+                <select name="issue_type_${studentId}_${newIndex}" class="form-select form-select-sm" style="width:110px;">
+                    <option value="">不记录</option>
+                    <option value="知识点">知识点</option>
+                    <option value="题型">题型</option>
+                    <option value="学习习惯">学习习惯</option>
+                    <option value="其他问题">其他问题</option>
+                </select>
+                <input type="text" name="issue_content_${studentId}_${newIndex}" class="form-control form-control-sm" placeholder="具体问题..." style="width:150px;">
+                <select name="issue_severity_${studentId}_${newIndex}" class="form-select form-select-sm" style="width:60px;">
+                    <option value="">-</option>
+                    <option value="强">强</option>
+                    <option value="中">中</option>
+                    <option value="弱">弱</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue('${studentId}', ${newIndex})"><i class="fas fa-times"></i></button>
             </div>
-        `;
+        </div>`;
         
         // 在"添加问题"按钮前插入新条目
-        const addButton = container.querySelector('button[onclick^="addIssue"]');
-        addButton.insertAdjacentHTML('beforebegin', issueHtml);
+        const addButton = container.querySelector('button[onclick*="addIssue"]');
+        if (addButton) {
+            addButton.insertAdjacentHTML('beforebegin', issueHtml);
+        } else {
+            console.error('找不到添加按钮');
+        }
     };
     
     /**
@@ -1263,11 +1263,20 @@ function initFormSubmitHandler() {
      */
     window.removeIssue = function(studentId, issueIndex) {
         const container = document.getElementById(`issues-container-${studentId}`);
-        if (!container) return;
+        if (!container) {
+            console.error('找不到容器:', `issues-container-${studentId}`);
+            return;
+        }
         
         const entries = container.querySelectorAll('.issue-entry');
         if (entries.length <= 1) {
-            alert('至少需要保留一个问题记录项');
+            // 只有一个问题时清空而不是删除
+            const firstEntry = container.querySelector('.issue-entry');
+            if (firstEntry) {
+                firstEntry.querySelector('select').value = '';
+                firstEntry.querySelector('input').value = '';
+                firstEntry.querySelector('select:last-of-type').value = '';
+            }
             return;
         }
         
@@ -1278,7 +1287,7 @@ function initFormSubmitHandler() {
         }
         
         // 重新索引所有条目
-        entries.forEach((entry, index) => {
+        Array.from(container.querySelectorAll('.issue-entry')).forEach((entry, index) => {
             entry.setAttribute('data-issue-index', index);
             
             // 更新所有输入元素的name属性
@@ -1290,7 +1299,7 @@ function initFormSubmitHandler() {
             if (typeSelect) typeSelect.name = `issue_type_${studentId}_${index}`;
             if (contentInput) contentInput.name = `issue_content_${studentId}_${index}`;
             if (severitySelect) severitySelect.name = `issue_severity_${studentId}_${index}`;
-            if (removeBtn) removeBtn.onclick = () => removeIssue('${studentId}', ${index});
+            if (removeBtn) removeBtn.setAttribute('onclick', `window.removeIssue('${studentId}', ${index})`);
         });
     };
     
