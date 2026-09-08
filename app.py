@@ -4858,8 +4858,12 @@ def export_student_report():
                         except:
                             continue
                 
-                # 如果找不到中文字体，使用Helvetica并提示
-                base_font = 'Chinese' if font_registered else 'Helvetica'
+                # 使用已注册的中文字体，如果失败则回退到Helvetica
+                try:
+                    pdfmetrics.registerFont(TTFont('Chinese', font_paths[0]))
+                    base_font = 'Chinese'
+                except:
+                    base_font = 'Helvetica'
                 
                 filename = f'学生学习报告_{datetime.now().strftime("%Y%m%d")}.pdf'
                 filepath = f'/tmp/{filename}'
@@ -4869,7 +4873,7 @@ def export_student_report():
                 
                 # 标题
                 c.setFont(base_font, 18)
-                c.drawString(2*cm, height - 2*cm, "Students Learning Issue Report")
+                c.drawString(2*cm, height - 2*cm, "学生学习跟踪报告")
                 
                 # 问题列表
                 c.setFont(base_font, 10)
@@ -4881,7 +4885,7 @@ def export_student_report():
                         y = height - 2*cm
                     
                     student_name = issue.student.name if issue.student else 'Unknown'
-                    c.drawString(2*cm, y, f"- {student_name}: {issue.issue_content[:50]}")
+                    c.drawString(2*cm, y, f"- {student_name}: {issue.issue_content}")
                     y -= 0.5*cm
                 
                 c.save()
