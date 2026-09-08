@@ -220,15 +220,12 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // 输入事件：实时过滤学生列表
     studentSearch.addEventListener('input', function() {
-        console.log('Input event fired, value:', this.value);
         const term = this.value.toLowerCase().trim();
         const items = studentDropdown.querySelectorAll('.dropdown-item');
-        console.log('Items found:', items.length);
         
         if (!term) {
             studentDropdown.innerHTML = _originalStudentItems;
             studentDropdown.style.display = 'block';
-            console.log('Restored original list');
             return;
         }
         
@@ -238,11 +235,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const show = name.toLowerCase().includes(term);
             item.style.display = show ? 'block' : 'none';
             if (show) hasVisible = true;
-            console.log('Item:', name, 'Show:', show);
         });
         
         studentDropdown.style.display = 'block';
-        console.log('Has visible:', hasVisible);
         
         if (!hasVisible) {
             studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
