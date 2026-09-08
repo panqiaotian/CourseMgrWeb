@@ -196,16 +196,21 @@
 {% block extra_js %}
 <script>
 // 全局变量供函数使用
-let _historyPanel;
-let _originalStudentItems;
-let _studentSearch;
-let _studentDropdown;
+var _historyPanel;
+var _originalStudentItems;
+var _studentSearch;
+var _studentDropdown;
 
 document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOMContentLoaded fired');
+    
     _studentSearch = document.getElementById('student_search');
     _studentDropdown = document.getElementById('student_dropdown');
     const studentIdInput = document.getElementById('student_id');
     _historyPanel = document.getElementById('history-panel');
+    
+    console.log('studentSearch element:', _studentSearch);
+    console.log('studentDropdown element:', _studentDropdown);
     
     if (!_studentSearch || !_studentDropdown) {
         console.error('学生搜索元素未找到');
@@ -214,24 +219,30 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // 保存原始列表项
     _originalStudentItems = _studentDropdown.innerHTML;
+    console.log('Original items saved, length:', _originalStudentItems.length);
     
     // 聚焦显示下拉框
     _studentSearch.addEventListener('focus', function() {
+        console.log('Focus event fired');
         _studentDropdown.style.display = 'block';
         // 清空搜索框时恢复原始列表
         if (!_studentSearch.value.trim()) {
             _studentDropdown.innerHTML = _originalStudentItems;
+            console.log('Restored original list on focus');
         }
     });
     
-    // 输入事件：实时过滤学生列表 - 使用keyup替代input以确保兼容性
-    _studentSearch.addEventListener('keyup', function() {
+    // 输入事件：实时过滤学生列表
+    _studentSearch.addEventListener('input', function() {
+        console.log('Input event fired, value:', this.value, 'length:', this.value.length);
         const term = this.value.toLowerCase().trim();
         const items = _studentDropdown.querySelectorAll('.dropdown-item');
+        console.log('Items found:', items.length);
         
         if (!term) {
             _studentDropdown.innerHTML = _originalStudentItems;
             _studentDropdown.style.display = 'block';
+            console.log('Restored original list');
             return;
         }
         
@@ -241,12 +252,15 @@ document.addEventListener('DOMContentLoaded', function() {
             const show = name.toLowerCase().includes(term);
             item.style.display = show ? 'block' : 'none';
             if (show) hasVisible = true;
+            console.log('Item:', name, 'Match:', show);
         });
         
         _studentDropdown.style.display = 'block';
+        console.log('Has visible:', hasVisible, 'Term:', term);
         
         if (!hasVisible) {
             _studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+            console.log('No matches found');
         }
     });
     
@@ -256,6 +270,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (item) {
             const id = item.getAttribute('data-id');
             const name = item.getAttribute('data-name');
+            console.log('Student selected:', name, id);
             _studentSearch.value = name;
             studentIdInput.value = id;
             _studentDropdown.style.display = 'none';
@@ -265,6 +280,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // 失焦隐藏下拉框
     _studentSearch.addEventListener('blur', function() {
+        console.log('Blur event fired');
         setTimeout(() => {
             _studentDropdown.style.display = 'none';
         }, 200);
@@ -282,6 +298,8 @@ document.addEventListener('DOMContentLoaded', function() {
             alert('请填写具体问题描述');
         }
     });
+    
+    console.log('Event listeners attached successfully');
 });
 
 function loadStudentHistory(studentId) {
