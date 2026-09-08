@@ -4917,8 +4917,8 @@ def export_student_report():
                 )
                 
                 if parent_version:
-                    # 家长简化版
-                    headers = ['学生姓名', '年级', '出勤率', '作业完成率', '待跟进问题数', '主要问题分析']
+                    # 家长简化版 - 每个问题单独一行
+                    headers = ['学生姓名', '年级', '问题类型', '问题内容', '状态分类', '严重程度', '发现时间']
                     ws.append(headers)
                     
                     # 设置表头样式
@@ -4928,31 +4928,41 @@ def export_student_report():
                         cell.alignment = Alignment(horizontal='center')
                         cell.border = thin_border
                     
-                    if student_id:
-                        student = db_session.get(Student, int(student_id))
-                        issues_list = [i for i in issues if i.status in ['待跟进', '跟进中']]
+                    # 状态映射：待跟进/跟进中 -> 待解决，已掌握 -> 已掌握，需重新评估 -> 待检查
+                    def get_status_category(status):
+                        if status in ['待跟进', '跟进中']:
+                            return '待解决'
+                        elif status == '已掌握':
+                            return '已掌握'
+                        elif status == '需重新评估':
+                            return '待检查'
+                        else:
+                            return status
+                    
+                    # 收集所有学生的问题，每个学生单独显示
+                    student_issues = {}
+                    for issue in issues:
+                        sid = issue.student_id
+                        if sid not in student_issues:
+                            student_issues[sid] = []
+                        student_issues[sid].append(issue)
+                    
+                    # 每个学生输出一行
+                    for sid, iss_list in student_issues.items():
+                        student = db_session.get(Student, sid)
+                        if not student:
+                            continue
+                        # 将问题用换行符连接
+                        issue_texts = '\n'.join([i.issue_content for i in iss_list])
                         ws.append([
                             student.name,
                             student.grade,
-                            '-',
-                            '-',
-                            len(issues_list),
-                            '\n'.join([i.issue_content for i in issues_list[:5]])
+                            '; '.join([i.issue_type for i in iss_list]),
+                            issue_texts,
+                            f'待解决({len([i for i in iss_list if i.status in ["待跟进", "跟进中"]])})',
+                            '●' * len([i for i in iss_list if i.severity == '强']),
+                            iss_list[0].created_at.strftime('%Y-%m-%d') if iss_list else '-'
                         ])
-                    else:
-                        # 所有学生汇总
-                        students = db_session.query(Student).all()
-                        for student in students:
-                            s_issues = [i for i in issues if i.student_id == student.id and i.status in ['待跟进', '跟进中']]
-                            if s_issues:
-                                ws.append([
-                                    student.name,
-                                    student.grade,
-                                    '-',
-                                    '-',
-                                    len(s_issues),
-                                    '\n'.join([i.issue_content for i in s_issues[:3]])
-                                ])
                 else:
                     # 标准完整版
                     headers = ['学生姓名', '年级', '问题类型', '问题内容', '严重度', '状态', '发现时间', '跟进备注']
