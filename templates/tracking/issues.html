@@ -265,7 +265,8 @@
                                placeholder="输入学生姓名搜索..." autocomplete="off">
                         <input type="hidden" id="export-student-id">
                         <div class="dropdown-menu w-100 position-absolute mt-1" id="export-student-dropdown"
-                             style="max-height: 200px; overflow-y: auto; display: none; z-index: 1050;"></div>
+                             style="max-height: 200px; overflow-y: auto; display: none; z-index: 1050;">
+                        </div>
                     </div>
                 </div>
                 <div class="mb-3">
@@ -308,25 +309,54 @@ var _exportStudents = [];
 _exportStudents.push({id: {{ student.id }}, name: '{{ student.name }}', grade: '{{ student.grade }}'});
 {% endfor %}
 
-// 导出报告学生搜索功能
-(function() {
+// 导出报告学生搜索功能 - 使用事件委托确保模态框打开后能正常工作
+document.addEventListener('click', function(e) {
+    // 检测是否点击了导出按钮
+    if (e.target.hasAttribute('data-bs-target') && e.target.getAttribute('data-bs-target') === '#exportModal') {
+        // 模态框即将打开，稍后初始化搜索
+        setTimeout(initExportStudentSearch, 100);
+    }
+});
+
+// 模态框完全显示后初始化搜索
+var exportModal = document.getElementById('exportModal');
+if (exportModal) {
+    exportModal.addEventListener('shown.bs.modal', function() {
+        initExportStudentSearch();
+    });
+}
+
+function initExportStudentSearch() {
     var searchInput = document.getElementById('export-student-search');
     var dropdown = document.getElementById('export-student-dropdown');
     var hiddenInput = document.getElementById('export-student-id');
     
-    if (!searchInput || !dropdown) return;
+    if (!searchInput || !dropdown || !hiddenInput) return;
+    
+    // 移除旧的监听器（防止重复绑定）
+    var newSearchInput = searchInput.cloneNode(true);
+    searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+    var newDropdown = dropdown.cloneNode(true);
+    dropdown.parentNode.replaceChild(newDropdown, dropdown);
+    var newHiddenInput = hiddenInput.cloneNode(true);
+    hiddenInput.parentNode.replaceChild(newHiddenInput, hiddenInput);
+    
+    // 重新获取元素
+    var currentSearchInput = document.getElementById('export-student-search');
+    var currentDropdown = document.getElementById('export-student-dropdown');
+    var currentHiddenInput = document.getElementById('export-student-id');
     
     // 渲染学生列表
     function renderStudentList() {
-        var term = searchInput.value.toLowerCase().trim();
-        dropdown.innerHTML = '';
+        var term = currentSearchInput.value.toLowerCase().trim();
+        currentDropdown.innerHTML = '';
         
         var filtered = _exportStudents.filter(function(s) {
             return s.name.toLowerCase().indexOf(term) >= 0;
         });
         
         if (filtered.length === 0) {
-            dropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+            currentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
         } else {
             filtered.forEach(function(student) {
                 var div = document.createElement('div');
@@ -335,33 +365,33 @@ _exportStudents.push({id: {{ student.id }}, name: '{{ student.name }}', grade: '
                 div.onclick = function() {
                     selectExportStudent(student.id, student.name);
                 };
-                dropdown.appendChild(div);
+                currentDropdown.appendChild(div);
             });
         }
         
-        dropdown.style.display = 'block';
+        currentDropdown.style.display = 'block';
     }
     
     // 选择学生
     function selectExportStudent(id, name) {
-        searchInput.value = name;
-        hiddenInput.value = id;
-        dropdown.style.display = 'none';
+        currentSearchInput.value = name;
+        currentHiddenInput.value = id;
+        currentDropdown.style.display = 'none';
     }
     
     // 聚焦显示下拉框
-    searchInput.addEventListener('focus', renderStudentList);
+    currentSearchInput.addEventListener('focus', renderStudentList);
     
     // 输入时重新渲染
-    searchInput.addEventListener('input', renderStudentList);
+    currentSearchInput.addEventListener('input', renderStudentList);
     
     // 失焦延迟隐藏
-    searchInput.addEventListener('blur', function() {
+    currentSearchInput.addEventListener('blur', function() {
         setTimeout(function() {
-            dropdown.style.display = 'none';
+            currentDropdown.style.display = 'none';
         }, 200);
     });
-})();
+}
 
 function toggleSelectAll(checkbox) {
     document.querySelectorAll('.issue-checkbox').forEach(cb => cb.checked = checkbox.checked);
