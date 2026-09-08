@@ -4836,36 +4836,40 @@ def export_student_report():
         issues = query.all()
         
         if fmt == 'pdf':
-            # 简单PDF导出（使用HTML转PDF）
-            from reportlab.lib.pagesizes import A4
-            from reportlab.pdfgen import canvas
-            from reportlab.lib.units import cm
-            
-            filename = f'学生学习报告_{datetime.now().strftime("%Y%m%d")}.pdf'
-            filepath = f'/tmp/{filename}'
-            
-            c = canvas.Canvas(filepath, pagesize=A4)
-            width, height = A4
-            
-            # 标题
-            c.setFont("Helvetica-Bold", 18)
-            c.drawString(2*cm, height - 2*cm, "学生学习跟踪报告")
-            
-            # 问题列表
-            c.setFont("Helvetica", 10)
-            y = height - 3*cm
-            for issue in issues[:30]:  # 限制30条
-                if y < 2*cm:
-                    c.showPage()
-                    c.setFont("Helvetica", 10)
-                    y = height - 2*cm
+            # 尝试使用reportlab，如果不可用则提示安装
+            try:
+                from reportlab.lib.pagesizes import A4
+                from reportlab.pdfgen import canvas
+                from reportlab.lib.units import cm
                 
-                c.drawString(2*cm, y, f"- {issue.student.name}: {issue.issue_content}")
-                y -= 0.5*cm
-            
-            c.save()
-            
-            return send_file(filepath, as_attachment=True, download_name=filename)
+                filename = f'学生学习报告_{datetime.now().strftime("%Y%m%d")}.pdf'
+                filepath = f'/tmp/{filename}'
+                
+                c = canvas.Canvas(filepath, pagesize=A4)
+                width, height = A4
+                
+                # 标题
+                c.setFont("Helvetica-Bold", 18)
+                c.drawString(2*cm, height - 2*cm, "学生学习跟踪报告")
+                
+                # 问题列表
+                c.setFont("Helvetica", 10)
+                y = height - 3*cm
+                for issue in issues[:30]:  # 限制30条
+                    if y < 2*cm:
+                        c.showPage()
+                        c.setFont("Helvetica", 10)
+                        y = height - 2*cm
+                    
+                    c.drawString(2*cm, y, f"- {issue.student.name}: {issue.issue_content}")
+                    y -= 0.5*cm
+                
+                c.save()
+                
+                return send_file(filepath, as_attachment=True, download_name=filename)
+            except ImportError:
+                flash('PDF导出需要reportlab库，请使用CSV格式或安装reportlab', 'warning')
+                return redirect(url_for('learning_issues'))
         
         else:  # CSV/Excel
             import csv

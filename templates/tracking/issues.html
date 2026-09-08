@@ -260,12 +260,19 @@
             <div class="modal-body">
                 <div class="mb-3">
                     <label class="form-label">选择学生</label>
-                    <select class="form-select" id="export-student">
-                        <option value="">全部学生</option>
-                        {% for student in students %}
-                        <option value="{{ student.id }}">{{ student.name }}</option>
-                        {% endfor %}
-                    </select>
+                    <div class="position-relative">
+                        <input type="text" class="form-control" id="export-student-search" 
+                               placeholder="输入学生姓名搜索..." autocomplete="off">
+                        <input type="hidden" id="export-student-id">
+                        <div class="dropdown-menu w-100 position-absolute mt-1" id="export-student-dropdown"
+                             style="max-height: 200px; overflow-y: auto; display: none; z-index: 1050;">
+                            {% for student in students %}
+                            <div class="dropdown-item" data-id="{{ student.id }}" data-name="{{ student.name }}">
+                                {{ student.name }} ({{ student.grade }})
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">时间范围</label>
@@ -426,8 +433,74 @@ function saveIssueUpdate() {
     });
 }
 
+// 导出报告学生搜索功能
+(function() {
+    const searchInput = document.getElementById('export-student-search');
+    const dropdown = document.getElementById('export-student-dropdown');
+    const hiddenInput = document.getElementById('export-student-id');
+    
+    if (!searchInput || !dropdown) return;
+    
+    // 保存原始列表
+    const originalItems = dropdown.innerHTML;
+    
+    // 聚焦显示
+    searchInput.addEventListener('focus', function() {
+        dropdown.style.display = 'block';
+        if (!this.value.trim()) {
+            dropdown.innerHTML = originalItems;
+        }
+    });
+    
+    // 输入过滤
+    searchInput.addEventListener('input', function() {
+        const term = this.value.toLowerCase().trim();
+        
+        if (!term) {
+            dropdown.innerHTML = originalItems;
+            dropdown.style.display = 'block';
+            return;
+        }
+        
+        const items = dropdown.querySelectorAll('.dropdown-item');
+        let hasVisible = false;
+        
+        items.forEach(function(item) {
+            const name = item.getAttribute('data-name') || '';
+            const show = name.indexOf(term) >= 0;
+            item.style.display = show ? 'block' : 'none';
+            if (show) hasVisible = true;
+        });
+        
+        dropdown.style.display = 'block';
+        
+        if (!hasVisible) {
+            dropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+        }
+    });
+    
+    // 点击选择
+    dropdown.addEventListener('click', function(e) {
+        const item = e.target.closest('.dropdown-item');
+        if (item) {
+            const id = item.getAttribute('data-id');
+            const name = item.getAttribute('data-name');
+            searchInput.value = name;
+            hiddenInput.value = id;
+            dropdown.style.display = 'none';
+        }
+    });
+    
+    // 失焦隐藏
+    searchInput.addEventListener('blur', function() {
+        setTimeout(() => {
+            dropdown.style.display = 'none';
+        }, 200);
+    });
+})();
+
 function exportReport() {
-    const studentId = document.getElementById('export-student').value;
+    const studentId = document.getElementById('export-student-id').value;
     const startDate = document.getElementById('export-start-date').value;
     const endDate = document.getElementById('export-end-date').value;
     const format = document.getElementById('export-format').value;
