@@ -4868,10 +4868,10 @@ def export_student_report():
                 
                 return send_file(filepath, as_attachment=True, download_name=filename)
             except Exception as e:
-                flash(f'PDF导出失败: {str(e)}，请使用CSV格式', 'danger')
+                flash(f'PDF导出失败: {str(e)}，请使用Excel格式', 'danger')
                 return redirect(url_for('learning_issues'))
         
-else:  # Excel (xlsx)
+        else:  # Excel (xlsx)
             try:
                 from openpyxl import Workbook
                 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
