@@ -4832,11 +4832,34 @@ def export_student_report():
         issues = query.all()
         
         if fmt == 'pdf':
-            # 使用reportlab生成PDF
+            # 使用reportlab生成PDF（支持中文）
             try:
+                from reportlab.pdfbase import pdfmetrics
+                from reportlab.pdfbase.ttfonts import TTFont
                 from reportlab.lib.pagesizes import A4
                 from reportlab.pdfgen import canvas
                 from reportlab.lib.units import cm
+                import glob
+                
+                # 注册中文字体
+                font_registered = False
+                font_paths = [
+                    '/System/Library/Fonts/STHeiti Medium.ttc',
+                    '/System/Library/Fonts/Hiragino Sans GB.ttc',
+                    '/System/Library/Fonts/Supplemental/Songti.ttc',
+                ]
+                
+                for font_path in font_paths:
+                    if os.path.exists(font_path):
+                        try:
+                            pdfmetrics.registerFont(TTFont('Chinese', font_path))
+                            font_registered = True
+                            break
+                        except:
+                            continue
+                
+                # 如果找不到中文字体，使用Helvetica并提示
+                base_font = 'Chinese' if font_registered else 'Helvetica'
                 
                 filename = f'学生学习报告_{datetime.now().strftime("%Y%m%d")}.pdf'
                 filepath = f'/tmp/{filename}'
@@ -4845,19 +4868,20 @@ def export_student_report():
                 width, height = A4
                 
                 # 标题
-                c.setFont("Helvetica-Bold", 18)
-                c.drawString(2*cm, height - 2*cm, "学生学习跟踪报告")
+                c.setFont(base_font, 18)
+                c.drawString(2*cm, height - 2*cm, "Students Learning Issue Report")
                 
                 # 问题列表
-                c.setFont("Helvetica", 10)
+                c.setFont(base_font, 10)
                 y = height - 3*cm
                 for issue in issues[:30]:  # 限制30条
                     if y < 2*cm:
                         c.showPage()
-                        c.setFont("Helvetica", 10)
+                        c.setFont(base_font, 10)
                         y = height - 2*cm
                     
-                    c.drawString(2*cm, y, f"- {issue.student.name}: {issue.issue_content}")
+                    student_name = issue.student.name if issue.student else 'Unknown'
+                    c.drawString(2*cm, y, f"- {student_name}: {issue.issue_content[:50]}")
                     y -= 0.5*cm
                 
                 c.save()
