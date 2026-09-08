@@ -4836,42 +4836,12 @@ def export_student_report():
         issues = query.all()
         
         if fmt == 'pdf':
-            # 使用reportlab生成PDF
-            try:
-                from reportlab.lib.pagesizes import A4
-                from reportlab.pdfgen import canvas
-                from reportlab.lib.units import cm
-                
-                filename = f'学生学习报告_{datetime.now().strftime("%Y%m%d")}.pdf'
-                filepath = f'/tmp/{filename}'
-                
-                c = canvas.Canvas(filepath, pagesize=A4)
-                width, height = A4
-                
-                # 标题
-                c.setFont("Helvetica-Bold", 18)
-                c.drawString(2*cm, height - 2*cm, "学生学习跟踪报告")
-                
-                # 问题列表
-                c.setFont("Helvetica", 10)
-                y = height - 3*cm
-                for issue in issues[:30]:  # 限制30条
-                    if y < 2*cm:
-                        c.showPage()
-                        c.setFont("Helvetica", 10)
-                        y = height - 2*cm
-                    
-                    c.drawString(2*cm, y, f"- {issue.student.name}: {issue.issue_content}")
-                    y -= 0.5*cm
-                
-                c.save()
-                
-                return send_file(filepath, as_attachment=True, download_name=filename)
-            except Exception as e:
-                flash(f'PDF导出失败: {str(e)}，请使用Excel格式', 'danger')
-                return redirect(url_for('learning_issues'))
+            # PDF导出（暂时禁用，提示用户使用Excel）
+            flash('PDF导出功能暂时不可用，请使用Excel格式导出', 'warning')
+            return redirect(url_for('learning_issues'))
         
         else:  # Excel (xlsx)
+            # 尝试使用openpyxl生成Excel
             try:
                 from openpyxl import Workbook
                 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
