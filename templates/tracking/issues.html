@@ -265,13 +265,7 @@
                                placeholder="输入学生姓名搜索..." autocomplete="off">
                         <input type="hidden" id="export-student-id">
                         <div class="dropdown-menu w-100 position-absolute mt-1" id="export-student-dropdown"
-                             style="max-height: 200px; overflow-y: auto; display: none; z-index: 1050;">
-                            {% for student in students %}
-                            <div class="dropdown-item" data-id="{{ student.id }}" data-name="{{ student.name }}">
-                                {{ student.name }} ({{ student.grade }})
-                            </div>
-                            {% endfor %}
-                        </div>
+                             style="max-height: 200px; overflow-y: auto; display: none; z-index: 1050;"></div>
                     </div>
                 </div>
                 <div class="mb-3">
@@ -308,6 +302,12 @@
 
 {% block extra_js %}
 <script>
+// 导出报告学生数据（从模板中获取）
+var _exportStudents = [];
+{% for student in students %}
+_exportStudents.push({id: {{ student.id }}, name: '{{ student.name }}', grade: '{{ student.grade }}'});
+{% endfor %}
+
 // 导出报告学生搜索功能
 (function() {
     var searchInput = document.getElementById('export-student-search');
@@ -316,57 +316,46 @@
     
     if (!searchInput || !dropdown) return;
     
-    // 保存原始列表
-    var originalItems = dropdown.innerHTML;
-    
-    // 聚焦显示
-    searchInput.addEventListener('focus', function() {
-        dropdown.style.display = 'block';
-        if (!this.value.trim()) {
-            dropdown.innerHTML = originalItems;
-        }
-    });
-    
-    // 输入过滤
-    searchInput.addEventListener('input', function() {
-        var term = this.value.toLowerCase().trim();
+    // 渲染学生列表
+    function renderStudentList() {
+        var term = searchInput.value.toLowerCase().trim();
+        dropdown.innerHTML = '';
         
-        if (!term) {
-            dropdown.innerHTML = originalItems;
-            dropdown.style.display = 'block';
-            return;
-        }
-        
-        var items = dropdown.querySelectorAll('.dropdown-item');
-        var hasVisible = false;
-        
-        items.forEach(function(item) {
-            var name = item.getAttribute('data-name') || '';
-            var show = name.indexOf(term) >= 0;
-            item.style.display = show ? 'block' : 'none';
-            if (show) hasVisible = true;
+        var filtered = _exportStudents.filter(function(s) {
+            return s.name.toLowerCase().indexOf(term) >= 0;
         });
         
-        dropdown.style.display = 'block';
-        
-        if (!hasVisible) {
+        if (filtered.length === 0) {
             dropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+        } else {
+            filtered.forEach(function(student) {
+                var div = document.createElement('div');
+                div.className = 'dropdown-item';
+                div.textContent = student.name + ' (' + student.grade + ')';
+                div.onclick = function() {
+                    selectExportStudent(student.id, student.name);
+                };
+                dropdown.appendChild(div);
+            });
         }
-    });
+        
+        dropdown.style.display = 'block';
+    }
     
-    // 点击选择
-    dropdown.addEventListener('click', function(e) {
-        var item = e.target.closest('.dropdown-item');
-        if (item) {
-            var id = item.getAttribute('data-id');
-            var name = item.getAttribute('data-name');
-            searchInput.value = name;
-            hiddenInput.value = id;
-            dropdown.style.display = 'none';
-        }
-    });
+    // 选择学生
+    function selectExportStudent(id, name) {
+        searchInput.value = name;
+        hiddenInput.value = id;
+        dropdown.style.display = 'none';
+    }
     
-    // 失焦隐藏
+    // 聚焦显示下拉框
+    searchInput.addEventListener('focus', renderStudentList);
+    
+    // 输入时重新渲染
+    searchInput.addEventListener('input', renderStudentList);
+    
+    // 失焦延迟隐藏
     searchInput.addEventListener('blur', function() {
         setTimeout(function() {
             dropdown.style.display = 'none';
