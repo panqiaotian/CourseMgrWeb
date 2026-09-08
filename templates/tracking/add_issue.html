@@ -198,69 +198,75 @@
 // 全局变量供函数使用
 let _historyPanel;
 let _originalStudentItems;
+let _studentSearch;
+let _studentDropdown;
 
 document.addEventListener('DOMContentLoaded', function() {
-    const studentSearch = document.getElementById('student_search');
-    const studentDropdown = document.getElementById('student_dropdown');
+    _studentSearch = document.getElementById('student_search');
+    _studentDropdown = document.getElementById('student_dropdown');
     const studentIdInput = document.getElementById('student_id');
     _historyPanel = document.getElementById('history-panel');
     
-    if (!studentSearch || !studentDropdown) {
+    if (!_studentSearch || !_studentDropdown) {
         console.error('学生搜索元素未找到');
         return;
     }
     
     // 保存原始列表项
-    _originalStudentItems = studentDropdown.innerHTML;
+    _originalStudentItems = _studentDropdown.innerHTML;
     
     // 聚焦显示下拉框
-    studentSearch.addEventListener('focus', () => {
-        studentDropdown.style.display = 'block';
+    _studentSearch.addEventListener('focus', function() {
+        _studentDropdown.style.display = 'block';
+        // 清空搜索框时恢复原始列表
+        if (!_studentSearch.value.trim()) {
+            _studentDropdown.innerHTML = _originalStudentItems;
+        }
     });
     
-    // 输入事件：实时过滤学生列表
-    studentSearch.addEventListener('input', function() {
+    // 输入事件：实时过滤学生列表 - 使用keyup替代input以确保兼容性
+    _studentSearch.addEventListener('keyup', function() {
         const term = this.value.toLowerCase().trim();
-        const items = studentDropdown.querySelectorAll('.dropdown-item');
+        const items = _studentDropdown.querySelectorAll('.dropdown-item');
         
         if (!term) {
-            studentDropdown.innerHTML = _originalStudentItems;
-            studentDropdown.style.display = 'block';
+            _studentDropdown.innerHTML = _originalStudentItems;
+            _studentDropdown.style.display = 'block';
             return;
         }
         
         let hasVisible = false;
-        items.forEach(item => {
+        items.forEach(function(item) {
             const name = item.getAttribute('data-name') || '';
             const show = name.toLowerCase().includes(term);
             item.style.display = show ? 'block' : 'none';
             if (show) hasVisible = true;
         });
         
-        studentDropdown.style.display = 'block';
+        _studentDropdown.style.display = 'block';
         
         if (!hasVisible) {
-            studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+            _studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
         }
     });
     
     // 点击选择学生
-    studentDropdown.addEventListener('click', function(e) {
+    _studentDropdown.addEventListener('click', function(e) {
         const item = e.target.closest('.dropdown-item');
         if (item) {
             const id = item.getAttribute('data-id');
             const name = item.getAttribute('data-name');
-            studentSearch.value = name;
+            _studentSearch.value = name;
             studentIdInput.value = id;
-            studentDropdown.style.display = 'none';
+            _studentDropdown.style.display = 'none';
             loadStudentHistory(id);
         }
     });
     
     // 失焦隐藏下拉框
-    studentSearch.addEventListener('blur', () => {
+    _studentSearch.addEventListener('blur', function() {
         setTimeout(() => {
-            studentDropdown.style.display = 'none';
+            _studentDropdown.style.display = 'none';
         }, 200);
     });
     
