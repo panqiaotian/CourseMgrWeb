@@ -308,6 +308,72 @@
 
 {% block extra_js %}
 <script>
+// 导出报告学生搜索功能
+(function() {
+    var searchInput = document.getElementById('export-student-search');
+    var dropdown = document.getElementById('export-student-dropdown');
+    var hiddenInput = document.getElementById('export-student-id');
+    
+    if (!searchInput || !dropdown) return;
+    
+    // 保存原始列表
+    var originalItems = dropdown.innerHTML;
+    
+    // 聚焦显示
+    searchInput.addEventListener('focus', function() {
+        dropdown.style.display = 'block';
+        if (!this.value.trim()) {
+            dropdown.innerHTML = originalItems;
+        }
+    });
+    
+    // 输入过滤
+    searchInput.addEventListener('input', function() {
+        var term = this.value.toLowerCase().trim();
+        
+        if (!term) {
+            dropdown.innerHTML = originalItems;
+            dropdown.style.display = 'block';
+            return;
+        }
+        
+        var items = dropdown.querySelectorAll('.dropdown-item');
+        var hasVisible = false;
+        
+        items.forEach(function(item) {
+            var name = item.getAttribute('data-name') || '';
+            var show = name.indexOf(term) >= 0;
+            item.style.display = show ? 'block' : 'none';
+            if (show) hasVisible = true;
+        });
+        
+        dropdown.style.display = 'block';
+        
+        if (!hasVisible) {
+            dropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+        }
+    });
+    
+    // 点击选择
+    dropdown.addEventListener('click', function(e) {
+        var item = e.target.closest('.dropdown-item');
+        if (item) {
+            var id = item.getAttribute('data-id');
+            var name = item.getAttribute('data-name');
+            searchInput.value = name;
+            hiddenInput.value = id;
+            dropdown.style.display = 'none';
+        }
+    });
+    
+    // 失焦隐藏
+    searchInput.addEventListener('blur', function() {
+        setTimeout(function() {
+            dropdown.style.display = 'none';
+        }, 200);
+    });
+})();
+
 function toggleSelectAll(checkbox) {
     document.querySelectorAll('.issue-checkbox').forEach(cb => cb.checked = checkbox.checked);
     updateSelectedCount();
