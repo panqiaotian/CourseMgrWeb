@@ -109,6 +109,7 @@
                             <input type="checkbox" id="select-all" onchange="toggleSelectAll(this)">
                         </th>
                         <th>学生</th>
+                        <th>科目</th>
                         <th>类型</th>
                         <th>问题内容</th>
                         <th>严重度</th>
@@ -137,7 +138,7 @@
                             {% if issue.subject %}
                             <span class="badge bg-info">{{ issue.subject }}</span>
                             {% else %}
-                            <span class="text-muted small">独立录入</span>
+                            <span class="text-muted small">-</span>
                             {% endif %}
                         </td>
                         <td>
