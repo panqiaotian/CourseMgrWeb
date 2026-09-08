@@ -4836,7 +4836,7 @@ def export_student_report():
         issues = query.all()
         
         if fmt == 'pdf':
-            # 尝试使用reportlab，如果不可用则提示安装
+            # 使用reportlab生成PDF
             try:
                 from reportlab.lib.pagesizes import A4
                 from reportlab.pdfgen import canvas
@@ -4867,64 +4867,125 @@ def export_student_report():
                 c.save()
                 
                 return send_file(filepath, as_attachment=True, download_name=filename)
-            except ImportError:
-                flash('PDF导出需要reportlab库，请使用CSV格式或安装reportlab', 'warning')
+            except Exception as e:
+                flash(f'PDF导出失败: {str(e)}，请使用CSV格式', 'danger')
                 return redirect(url_for('learning_issues'))
         
-        else:  # CSV/Excel
-            import csv
-            from io import StringIO
-            
-            output = StringIO()
-            writer = csv.writer(output)
-            
-            if parent_version:
-                # 家长简化版
-                writer.writerow(['学生姓名', '年级', '出勤率', '作业完成率', '待跟进问题', '问题分析'])
+else:  # Excel (xlsx)
+            try:
+                from openpyxl import Workbook
+                from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
                 
-                if student_id:
-                    student = db_session.get(Student, int(student_id))
-                    issues_list = [i for i in issues if i.status in ['待跟进', '跟进中']]
-                    writer.writerow([
-                        student.name,
-                        student.grade,
-                        f"{stats['attendance_rate']}%",
-                        f"{stats['homework_rate']}%",
-                        len(issues_list),
-                        '; '.join([i.issue_content for i in issues_list[:3]])
-                    ])
+                wb = Workbook()
+                ws = wb.active
+                ws.title = '学习问题跟踪'
+                
+                # 设置表头样式
+                header_font = Font(bold=True, size=11)
+                header_fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+                header_font_white = Font(bold=True, size=11, color='FFFFFF')
+                thin_border = Border(
+                    left=Side(style='thin'),
+                    right=Side(style='thin'),
+                    top=Side(style='thin'),
+                    bottom=Side(style='thin')
+                )
+                
+                if parent_version:
+                    # 家长简化版
+                    headers = ['学生姓名', '年级', '出勤率', '作业完成率', '待跟进问题数', '主要问题分析']
+                    ws.append(headers)
+                    
+                    # 设置表头样式
+                    for cell in ws[1]:
+                        cell.font = header_font_white
+                        cell.fill = header_fill
+                        cell.alignment = Alignment(horizontal='center')
+                        cell.border = thin_border
+                    
+                    if student_id:
+                        student = db_session.get(Student, int(student_id))
+                        issues_list = [i for i in issues if i.status in ['待跟进', '跟进中']]
+                        ws.append([
+                            student.name,
+                            student.grade,
+                            '-',
+                            '-',
+                            len(issues_list),
+                            '\n'.join([i.issue_content for i in issues_list[:5]])
+                        ])
+                    else:
+                        # 所有学生汇总
+                        students = db_session.query(Student).all()
+                        for student in students:
+                            s_issues = [i for i in issues if i.student_id == student.id and i.status in ['待跟进', '跟进中']]
+                            if s_issues:
+                                ws.append([
+                                    student.name,
+                                    student.grade,
+                                    '-',
+                                    '-',
+                                    len(s_issues),
+                                    '\n'.join([i.issue_content for i in s_issues[:3]])
+                                ])
                 else:
-                    # 所有学生汇总
-                    students = db_session.query(Student).all()
-                    for student in students:
-                        s_issues = [i for i in issues if i.student_id == student.id and i.status in ['待跟进', '跟进中']]
-                        if s_issues:
-                            writer.writerow([
-                                student.name,
-                                student.grade,
-                                '-',
-                                '-',
-                                len(s_issues),
-                                '; '.join([i.issue_content for i in s_issues[:3]])
-                            ])
-            else:
-                # 标准完整版
-                writer.writerow(['学生姓名', '年级', '问题类型', '问题内容', '严重度', '状态', '发现时间', '跟进备注'])
-                for issue in issues:
-                    writer.writerow([
-                        issue.student.name,
-                        issue.student.grade,
-                        issue.issue_type,
-                        issue.issue_content,
-                        issue.severity,
-                        issue.status,
-                        issue.created_at.strftime('%Y-%m-%d'),
-                        issue.follow_up_notes[:50] if issue.follow_up_notes else ''
-                    ])
-            
-            output.seek(0)
-            filename = f'学习问题报告_{datetime.now().strftime("%Y%m%d")}.csv'
-            return Response(output.getvalue(), mimetype='text/csv', headers={'Content-Disposition': f'attachment;filename={filename}'})
+                    # 标准完整版
+                    headers = ['学生姓名', '年级', '问题类型', '问题内容', '严重度', '状态', '发现时间', '跟进备注']
+                    ws.append(headers)
+                    
+                    # 设置表头样式
+                    for cell in ws[1]:
+                        cell.font = header_font_white
+                        cell.fill = header_fill
+                        cell.alignment = Alignment(horizontal='center')
+                        cell.border = thin_border
+                    
+                    # 数据行样式
+                    for issue in issues:
+                        row = [
+                            issue.student.name,
+                            issue.student.grade,
+                            issue.issue_type,
+                            issue.issue_content,
+                            issue.severity,
+                            issue.status,
+                            issue.created_at.strftime('%Y-%m-%d'),
+                            issue.follow_up_notes[:100] if issue.follow_up_notes else ''
+                        ]
+                        ws.append(row)
+                
+                # 自动调整列宽
+                for column in ws.columns:
+                    max_length = 0
+                    column_letter = column[0].column_letter
+                    for cell in column:
+                        try:
+                            if cell.value:
+                                max_length = max(max_length, len(str(cell.value)))
+                        except:
+                            pass
+                    adjusted_width = min(max_length + 2, 50)
+                    ws.column_dimensions[column_letter].width = adjusted_width
+                
+                # 保存文件
+                from io import BytesIO
+                output = BytesIO()
+                wb.save(output)
+                output.seek(0)
+                
+                filename = f'学习问题报告_{datetime.now().strftime("%Y%m%d")}.xlsx'
+                return send_file(
+                    output,
+                    mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    as_attachment=True,
+                    download_name=filename
+                )
+            except ImportError:
+                flash('Excel导出需要openpyxl库，请先安装: pip install openpyxl', 'warning')
+                return redirect(url_for('learning_issues'))
+            except Exception as e:
+                flash(f'Excel导出失败: {str(e)}', 'danger')
+                return redirect(url_for('learning_issues'))
             
     except Exception as e:
         flash(f'导出失败: {str(e)}', 'danger')
