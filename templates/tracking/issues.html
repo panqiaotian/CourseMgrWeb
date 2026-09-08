@@ -309,88 +309,81 @@ var _exportStudents = [];
 _exportStudents.push({id: {{ student.id }}, name: '{{ student.name }}', grade: '{{ student.grade }}'});
 {% endfor %}
 
-// 导出报告学生搜索功能 - 使用事件委托确保模态框打开后能正常工作
-document.addEventListener('click', function(e) {
-    // 检测是否点击了导出按钮
-    if (e.target.hasAttribute('data-bs-target') && e.target.getAttribute('data-bs-target') === '#exportModal') {
-        // 模态框即将打开，稍后初始化搜索
-        setTimeout(initExportStudentSearch, 100);
-    }
+// 导出报告学生搜索功能
+var _exportInitialized = false;
+
+// 监听模态框显示事件
+$(document).on('shown.bs.modal', '#exportModal', function() {
+    if (_exportInitialized) return;
+    _exportInitialized = true;
+    initExportStudentSearch();
 });
 
-// 模态框完全显示后初始化搜索
-var exportModal = document.getElementById('exportModal');
-if (exportModal) {
-    exportModal.addEventListener('shown.bs.modal', function() {
-        initExportStudentSearch();
-    });
-}
-
 function initExportStudentSearch() {
-    var searchInput = document.getElementById('export-student-search');
-    var dropdown = document.getElementById('export-student-dropdown');
-    var hiddenInput = document.getElementById('export-student-id');
+    var searchInput = $('#export-student-search');
+    var dropdown = $('#export-student-dropdown');
+    var hiddenInput = $('#export-student-id');
     
-    if (!searchInput || !dropdown || !hiddenInput) return;
-    
-    // 移除旧的监听器（防止重复绑定）
-    var newSearchInput = searchInput.cloneNode(true);
-    searchInput.parentNode.replaceChild(newSearchInput, searchInput);
-    var newDropdown = dropdown.cloneNode(true);
-    dropdown.parentNode.replaceChild(newDropdown, dropdown);
-    var newHiddenInput = hiddenInput.cloneNode(true);
-    hiddenInput.parentNode.replaceChild(newHiddenInput, hiddenInput);
-    
-    // 重新获取元素
-    var currentSearchInput = document.getElementById('export-student-search');
-    var currentDropdown = document.getElementById('export-student-dropdown');
-    var currentHiddenInput = document.getElementById('export-student-id');
+    if (searchInput.length === 0) return;
     
     // 渲染学生列表
     function renderStudentList() {
-        var term = currentSearchInput.value.toLowerCase().trim();
-        currentDropdown.innerHTML = '';
+        var term = searchInput.val().toLowerCase().trim();
+        dropdown.empty();
         
         var filtered = _exportStudents.filter(function(s) {
             return s.name.toLowerCase().indexOf(term) >= 0;
         });
         
         if (filtered.length === 0) {
-            currentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+            dropdown.append('<div class="dropdown-item text-muted">未找到匹配学生</div>');
         } else {
             filtered.forEach(function(student) {
-                var div = document.createElement('div');
-                div.className = 'dropdown-item';
-                div.textContent = student.name + ' (' + student.grade + ')';
-                div.onclick = function() {
-                    selectExportStudent(student.id, student.name);
-                };
-                currentDropdown.appendChild(div);
+                dropdown.append(
+                    '<div class="dropdown-item" data-id="' + student.id + 
+                    '" data-name="' + student.name + '">' + student.name + ' (' + student.grade + ')</div>'
+                );
             });
         }
         
-        currentDropdown.style.display = 'block';
+        dropdown.css('display', 'block');
     }
     
     // 选择学生
-    function selectExportStudent(id, name) {
-        currentSearchInput.value = name;
-        currentHiddenInput.value = id;
-        currentDropdown.style.display = 'none';
-    }
+    dropdown.on('click', '.dropdown-item', function() {
+        var id = $(this).data('id');
+        var name = $(this).data('name');
+        searchInput.val(name);
+        hiddenInput.val(id);
+        dropdown.css('display', 'none');
+    });
     
     // 聚焦显示下拉框
-    currentSearchInput.addEventListener('focus', renderStudentList);
+    searchInput.on('focus', function() {
+        renderStudentList();
+    });
     
     // 输入时重新渲染
-    currentSearchInput.addEventListener('input', renderStudentList);
+    searchInput.on('input', function() {
+        renderStudentList();
+    });
     
     // 失焦延迟隐藏
-    currentSearchInput.addEventListener('blur', function() {
+    searchInput.on('blur', function() {
         setTimeout(function() {
-            currentDropdown.style.display = 'none';
+            dropdown.css('display', 'none');
         }, 200);
     });
+}
+
+function exportReport() {
+    const studentId = document.getElementById('export-student-id').value;
+    const startDate = document.getElementById('export-start-date').value;
+    const endDate = document.getElementById('export-end-date').value;
+    const format = document.getElementById('export-format').value;
+    const parentVersion = document.getElementById('export-parent-version').checked;
+    
+    window.location.href = `/tracking/export?student_id=${studentId}&start_date=${startDate}&end_date=${endDate}&format=${format}&parent_version=${parentVersion}`;
 }
 
 function toggleSelectAll(checkbox) {
