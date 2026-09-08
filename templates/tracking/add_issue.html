@@ -195,20 +195,23 @@
 
 {% block extra_js %}
 <script>
-// 页面加载完成后初始化所有功能
+// 全局变量供函数使用
+let _historyPanel;
+let _originalStudentItems;
+
 document.addEventListener('DOMContentLoaded', function() {
     const studentSearch = document.getElementById('student_search');
     const studentDropdown = document.getElementById('student_dropdown');
     const studentIdInput = document.getElementById('student_id');
-    const historyPanel = document.getElementById('history-panel');
+    _historyPanel = document.getElementById('history-panel');
     
     if (!studentSearch || !studentDropdown) {
         console.error('学生搜索元素未找到');
         return;
     }
     
-    // 保存原始列表项（从服务端渲染的HTML中提取）
-    const originalStudentItems = studentDropdown.innerHTML;
+    // 保存原始列表项
+    _originalStudentItems = studentDropdown.innerHTML;
     
     // 聚焦显示下拉框
     studentSearch.addEventListener('focus', () => {
@@ -221,13 +224,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const items = studentDropdown.querySelectorAll('.dropdown-item');
         
         if (!term) {
-            // 清空时恢复原始列表
-            studentDropdown.innerHTML = originalStudentItems;
+            studentDropdown.innerHTML = _originalStudentItems;
             studentDropdown.style.display = 'block';
             return;
         }
         
-        // 过滤显示匹配的学生
         let hasVisible = false;
         items.forEach(item => {
             const name = item.getAttribute('data-name') || '';
@@ -238,7 +239,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         studentDropdown.style.display = 'block';
         
-        // 如果没有匹配结果
         if (!hasVisible) {
             studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
         }
@@ -257,7 +257,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     
-    // 失焦隐藏下拉框（延迟以允许点击）
+    // 失焦隐藏下拉框
     studentSearch.addEventListener('blur', () => {
         setTimeout(() => {
             studentDropdown.style.display = 'none';
@@ -279,64 +279,28 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function loadStudentHistory(studentId) {
-    fetch(`/tracking/issues/student/${studentId}/recent`)
-        .then(r => r.json())
-        .then(data => {
+    if (!_historyPanel) return;
+    
+    fetch('/tracking/issues/student/' + studentId + '/recent')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
             if (data.success && data.issues.length > 0) {
-                let html = '<ul class="text-muted small">';
-                data.issues.slice(0, 5).forEach(issue => {
-                    html += `<li><strong>${issue.issue_type}:</strong> ${issue.issue_content}</li>`;
+                var html = '<ul class="text-muted small">';
+                data.issues.slice(0, 5).forEach(function(issue) {
+                    html += '<li><strong>' + issue.issue_type + ':</strong> ' + issue.issue_content + '</li>';
                 });
                 html += '</ul>';
                 if (data.issues.length > 5) {
-                    html += `<a href="${data.more_url}" target="_blank" class="small">查看全部 ${data.issues.length} 条问题</a>`;
+                    html += '<a href="' + data.more_url + '" target="_blank" class="small">查看全部 ' + data.issues.length + ' 条问题</a>';
                 }
-                historyPanel.innerHTML = html;
+                _historyPanel.innerHTML = html;
             } else {
-                historyPanel.innerHTML = '<p class="text-muted small">暂无历史记录</p>';
+                _historyPanel.innerHTML = '<p class="text-muted small">暂无历史记录</p>';
             }
         })
-        .catch(() => {
-            historyPanel.innerHTML = '<p class="text-muted small">无法加载历史记录</p>';
+        .catch(function() {
+            _historyPanel.innerHTML = '<p class="text-muted small">无法加载历史记录</p>';
         });
 }
-</script>
-{% endblock %}
-
-function loadStudentHistory(studentId) {
-    fetch(`/tracking/issues/student/${studentId}/recent`)
-        .then(r => r.json())
-        .then(data => {
-            if (data.success && data.issues.length > 0) {
-                let html = '<ul class="text-muted small">';
-                data.issues.slice(0, 5).forEach(issue => {
-                    html += `<li><strong>${issue.issue_type}:</strong> ${issue.issue_content}</li>`;
-                });
-                html += '</ul>';
-                if (data.issues.length > 5) {
-                    html += `<a href="${data.more_url}" target="_blank" class="small">查看全部 ${data.issues.length} 条问题</a>`;
-                }
-                historyPanel.innerHTML = html;
-            } else {
-                historyPanel.innerHTML = '<p class="text-muted small">暂无历史记录</p>';
-            }
-        })
-        .catch(() => {
-            historyPanel.innerHTML = '<p class="text-muted small">无法加载历史记录</p>';
-        });
-}
-
-// 表单验证
-document.getElementById('issueForm').addEventListener('submit', function(e) {
-    if (!studentIdInput.value) {
-        e.preventDefault();
-        alert('请选择学生');
-        return;
-    }
-    if (!document.getElementById('issue_content').value.trim()) {
-        e.preventDefault();
-        alert('请填写具体问题描述');
-    }
-});
 </script>
 {% endblock %}
