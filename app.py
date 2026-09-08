@@ -1,21 +1,6 @@
 # 课程管理系统 - Web版
 # 基于Flask的B/S架构实现
 
-import os
-import sys
-import json
-import secrets
-from datetime import datetime, date, time
-
-# 添加系统Python库路径到sys.path（解决虚拟环境问题）
-system_python_paths = [
-    '/Users/mycore/Library/Python/3.9/lib/python/site-packages',
-    '/usr/local/lib/python3.9/site-packages',
-    '/Library/Python/3.9/lib/python/site-packages',
-]
-for path in system_python_paths:
-    if os.path.exists(path) and path not in sys.path:
-        sys.path.insert(0, path)
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, Response, send_file
 from flask_wtf.csrf import CSRFProtect
 try:
