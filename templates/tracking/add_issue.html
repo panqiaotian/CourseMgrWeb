@@ -42,7 +42,10 @@
                             <div class="dropdown-menu w-100 position-absolute mt-1" id="student_dropdown"
                                  style="max-height: 250px; overflow-y: auto; display: none; z-index: 1000;">
                                 {% for student in students %}
-                                <div class="dropdown-item" data-id="{{ student.id }}" data-name="{{ student.name }}">
+                                <div class="dropdown-item student-option" 
+                                     data-id="{{ student.id }}" 
+                                     data-name="{{ student.name }}"
+                                     onclick="selectStudent({{ student.id }}, '{{ student.name|replace("'", "\\'") }}')">
                                     {{ student.name }} ({{ student.grade }})
                                 </div>
                                 {% endfor %}
@@ -197,98 +200,45 @@
 <script>
 // 全局变量供函数使用
 var _historyPanel;
-var _originalStudentItems;
+var _allStudents = [];
 var _studentSearch;
 var _studentDropdown;
+var _studentIdInput;
+
+// 从模板中获取学生数据
+{% for student in students %}
+_allStudents.push({id: {{ student.id }}, name: '{{ student.name }}', grade: '{{ student.grade }}'});
+{% endfor %}
 
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOMContentLoaded fired');
-    
     _studentSearch = document.getElementById('student_search');
     _studentDropdown = document.getElementById('student_dropdown');
-    const studentIdInput = document.getElementById('student_id');
+    _studentIdInput = document.getElementById('student_id');
     _historyPanel = document.getElementById('history-panel');
-    
-    console.log('studentSearch element:', _studentSearch);
-    console.log('studentDropdown element:', _studentDropdown);
     
     if (!_studentSearch || !_studentDropdown) {
         console.error('学生搜索元素未找到');
         return;
     }
     
-    // 保存原始列表项
-    _originalStudentItems = _studentDropdown.innerHTML;
-    console.log('Original items saved, length:', _originalStudentItems.length);
-    
-    // 聚焦显示下拉框
-    _studentSearch.addEventListener('focus', function() {
-        console.log('Focus event fired');
-        _studentDropdown.style.display = 'block';
-        // 清空搜索框时恢复原始列表
-        if (!_studentSearch.value.trim()) {
-            _studentDropdown.innerHTML = _originalStudentItems;
-            console.log('Restored original list on focus');
-        }
-    });
+    // 聚焦显示下拉框并渲染列表
+    _studentSearch.addEventListener('focus', renderStudentList);
     
     // 输入事件：实时过滤学生列表
     _studentSearch.addEventListener('input', function() {
-        console.log('Input event fired, value:', this.value, 'length:', this.value.length);
-        const term = this.value.toLowerCase().trim();
-        const items = _studentDropdown.querySelectorAll('.dropdown-item');
-        console.log('Items found:', items.length);
-        
-        if (!term) {
-            _studentDropdown.innerHTML = _originalStudentItems;
-            _studentDropdown.style.display = 'block';
-            console.log('Restored original list');
-            return;
-        }
-        
-        let hasVisible = false;
-        items.forEach(function(item) {
-            const name = item.getAttribute('data-name') || '';
-            const show = name.toLowerCase().includes(term);
-            item.style.display = show ? 'block' : 'none';
-            if (show) hasVisible = true;
-            console.log('Item:', name, 'Match:', show);
-        });
-        
-        _studentDropdown.style.display = 'block';
-        console.log('Has visible:', hasVisible, 'Term:', term);
-        
-        if (!hasVisible) {
-            _studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
-            console.log('No matches found');
-        }
+        renderStudentList();
     });
     
-    // 点击选择学生
-    _studentDropdown.addEventListener('click', function(e) {
-        const item = e.target.closest('.dropdown-item');
-        if (item) {
-            const id = item.getAttribute('data-id');
-            const name = item.getAttribute('data-name');
-            console.log('Student selected:', name, id);
-            _studentSearch.value = name;
-            studentIdInput.value = id;
-            _studentDropdown.style.display = 'none';
-            loadStudentHistory(id);
-        }
-    });
-    
-    // 失焦隐藏下拉框
+    // 失焦延迟隐藏下拉框
     _studentSearch.addEventListener('blur', function() {
-        console.log('Blur event fired');
-        setTimeout(() => {
+        setTimeout(function() {
             _studentDropdown.style.display = 'none';
         }, 200);
     });
     
     // 表单验证
     document.getElementById('issueForm').addEventListener('submit', function(e) {
-        if (!studentIdInput.value) {
+        if (!_studentIdInput.value) {
             e.preventDefault();
             alert('请选择学生');
             return;
@@ -299,8 +249,45 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     
-    console.log('Event listeners attached successfully');
+    // 初始渲染
+    renderStudentList();
 });
+
+// 渲染学生列表
+function renderStudentList() {
+    const term = _studentSearch.value.toLowerCase().trim();
+    _studentDropdown.innerHTML = '';
+    
+    const filtered = _allStudents.filter(function(s) {
+        return s.name.toLowerCase().indexOf(term) >= 0;
+    });
+    
+    if (filtered.length === 0) {
+        _studentDropdown.innerHTML = '<div class="dropdown-item text-muted">未找到匹配学生</div>';
+    } else {
+        filtered.forEach(function(student) {
+            const div = document.createElement('div');
+            div.className = 'dropdown-item student-option';
+            div.setAttribute('data-id', student.id);
+            div.setAttribute('data-name', student.name);
+            div.textContent = student.name + ' (' + student.grade + ')';
+            div.onclick = function() {
+                selectStudent(student.id, student.name);
+            };
+            _studentDropdown.appendChild(div);
+        });
+    }
+    
+    _studentDropdown.style.display = 'block';
+}
+
+// 选择学生
+function selectStudent(id, name) {
+    _studentSearch.value = name;
+    _studentIdInput.value = id;
+    _studentDropdown.style.display = 'none';
+    loadStudentHistory(id);
+}
 
 function loadStudentHistory(studentId) {
     if (!_historyPanel) return;
