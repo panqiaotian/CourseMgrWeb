@@ -4831,6 +4831,13 @@ def export_student_report():
         
         issues = query.all()
         
+        # 为每个问题加载关联的科目信息
+        for issue in issues:
+            if issue.course_record:
+                issue.subject = issue.course_record.subject
+            else:
+                issue.subject = None
+        
         if fmt == 'pdf':
             # 使用reportlab生成PDF（支持中文）
             try:
@@ -4871,22 +4878,58 @@ def export_student_report():
                 c = canvas.Canvas(filepath, pagesize=A4)
                 width, height = A4
                 
-                # 标题
-                c.setFont(base_font, 18)
-                c.drawString(2*cm, height - 2*cm, "学生学习跟踪报告")
+                # 标题 - 学生姓名-科目-学习跟踪报告
+                student_name = ''
+                subject_name = ''
+                if issues and issues[0].student:
+                    student_name = issues[0].student.name
+                if issues and issues[0].subject:
+                    subject_name = issues[0].subject
+                else:
+                    subject_name = '综合'
                 
-                # 问题列表
+                title = f"{student_name}-{subject_name}-学习跟踪报告"
+                c.setFont(base_font, 18)
+                c.drawString(2*cm, height - 2*cm, title)
+                
+                # 添加表格格式的问题列表
                 c.setFont(base_font, 10)
-                y = height - 3*cm
-                for issue in issues[:30]:  # 限制30条
-                    if y < 2*cm:
+                table_y = height - 3*cm
+                header_y = table_y
+                row_height = 0.6*cm
+                
+                # 表头
+                col_widths = [3*cm, 8*cm, 3*cm]  # 问题类型、内容、状态
+                headers = ['问题类型', '问题内容', '状态']
+                for i, h in enumerate(headers):
+                    x = 2*cm + sum(col_widths[:i])
+                    c.drawString(x, header_y, h)
+                    c.line(x, header_y - 0.1*cm, x + col_widths[i], header_y - 0.1*cm)
+                c.line(2*cm, header_y - 0.1*cm, 2*cm + sum(col_widths), header_y - 0.1*cm)
+                
+                # 数据行
+                current_y = header_y - row_height
+                status_map = {'待跟进': '待解决', '跟进中': '待解决', '已掌握': '已掌握', '需重新评估': '待检查'}
+                
+                for issue in issues[:30]:
+                    if current_y < 2*cm:
                         c.showPage()
                         c.setFont(base_font, 10)
-                        y = height - 2*cm
+                        current_y = height - 2*cm
                     
-                    student_name = issue.student.name if issue.student else 'Unknown'
-                    c.drawString(2*cm, y, f"- {student_name}: {issue.issue_content}")
-                    y -= 0.5*cm
+                    issue_type = issue.issue_type
+                    content = issue.issue_content[:30] + '...' if len(issue.issue_content) > 30 else issue.issue_content
+                    status = status_map.get(issue.status, issue.status)
+                    
+                    # 绘制单元格
+                    x = 2*cm
+                    for j, text in enumerate([issue_type, content, status]):
+                        c.drawString(x, current_y, text)
+                        x += col_widths[j]
+                    
+                    # 画底线
+                    c.line(2*cm, current_y - 0.1*cm, 2*cm + sum(col_widths), current_y - 0.1*cm)
+                    current_y -= row_height
                 
                 c.save()
                 
@@ -4918,7 +4961,7 @@ def export_student_report():
                 
                 if parent_version:
                     # 家长简化版 - 每个问题单独一行
-                    headers = ['学生姓名', '年级', '问题类型', '问题内容', '状态分类', '严重程度', '发现时间']
+                    headers = ['学生姓名', '科目', '问题类型', '问题内容', '状态', '发现时间']
                     ws.append(headers)
                     
                     # 设置表头样式
@@ -4939,29 +4982,19 @@ def export_student_report():
                         else:
                             return status
                     
-                    # 收集所有学生的问题，每个学生单独显示
-                    student_issues = {}
+                    # 每条问题单独一行
                     for issue in issues:
-                        sid = issue.student_id
-                        if sid not in student_issues:
-                            student_issues[sid] = []
-                        student_issues[sid].append(issue)
-                    
-                    # 每个学生输出一行
-                    for sid, iss_list in student_issues.items():
-                        student = db_session.get(Student, sid)
-                        if not student:
-                            continue
-                        # 将问题用换行符连接
-                        issue_texts = '\n'.join([i.issue_content for i in iss_list])
+                        student = issue.student
+                        subject = issue.subject if hasattr(issue, 'subject') and issue.subject else '-'
+                        status_category = get_status_category(issue.status)
+                        
                         ws.append([
-                            student.name,
-                            student.grade,
-                            '; '.join([i.issue_type for i in iss_list]),
-                            issue_texts,
-                            f'待解决({len([i for i in iss_list if i.status in ["待跟进", "跟进中"]])})',
-                            '●' * len([i for i in iss_list if i.severity == '强']),
-                            iss_list[0].created_at.strftime('%Y-%m-%d') if iss_list else '-'
+                            student.name if student else 'Unknown',
+                            subject,
+                            issue.issue_type,
+                            issue.issue_content,
+                            status_category,
+                            issue.created_at.strftime('%Y-%m-%d') if issue.created_at else '-'
                         ])
                 else:
                     # 标准完整版
