@@ -4838,6 +4838,14 @@ def export_student_report():
             else:
                 issue.subject = None
         
+        # 预览模式 - 返回JSON数据
+        if request.args.get('preview') == 'true':
+            return jsonify({
+                'success': True,
+                'total': len(issues),
+                'issues': [{'issue_type': i.issue_type, 'issue_content': i.issue_content} for i in issues[:10]]
+            })
+        
         if fmt == 'pdf':
             # 使用reportlab生成PDF（支持中文）
             try:

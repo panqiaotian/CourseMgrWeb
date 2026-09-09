@@ -272,6 +272,18 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">时间范围</label>
+                    <div class="row mb-2">
+                        <div class="col-auto">
+                            <select class="form-select" id="export-time-range" onchange="setTimeRange(this.value)">
+                                <option value="">自定义时间范围</option>
+                                <option value="7">最近7天</option>
+                                <option value="30">最近30天</option>
+                                <option value="90">最近3个月</option>
+                                <option value="180">最近6个月</option>
+                                <option value="365">最近1年</option>
+                            </select>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="col"><input type="date" class="form-control" id="export-start-date"></div>
                         <div class="col"><input type="date" class="form-control" id="export-end-date"></div>
@@ -292,8 +304,14 @@
                         </label>
                     </div>
                 </div>
+                <!-- 预览区域 -->
+                <div class="mb-3" id="preview-section" style="display: none;">
+                    <label class="form-label">数据预览</label>
+                    <div class="alert alert-info small" id="preview-content"></div>
+                </div>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" onclick="previewReport()">预览</button>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
                 <button type="button" class="btn btn-primary" onclick="exportReport()">导出</button>
             </div>
@@ -362,14 +380,65 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-function exportReport() {
+// 设置时间范围快捷选项
+function setTimeRange(days) {
+    if (!days) {
+        document.getElementById('export-start-date').value = '';
+        document.getElementById('export-end-date').value = '';
+        return;
+    }
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - parseInt(days));
+    
+    document.getElementById('export-start-date').value = startDate.toISOString().split('T')[0];
+    document.getElementById('export-end-date').value = endDate.toISOString().split('T')[0];
+}
+
+// 预览报告数据
+async function previewReport() {
     const studentId = document.getElementById('export-student-id').value;
     const startDate = document.getElementById('export-start-date').value;
     const endDate = document.getElementById('export-end-date').value;
-    const format = document.getElementById('export-format').value;
-    const parentVersion = document.getElementById('export-parent-version').checked;
     
-    window.location.href = `/tracking/export?student_id=${studentId}&start_date=${startDate}&end_date=${endDate}&format=${format}&parent_version=${parentVersion}`;
+    if (!studentId) {
+        alert('请先选择学生');
+        return;
+    }
+    
+    // 显示预览区域
+    const previewSection = document.getElementById('preview-section');
+    const previewContent = document.getElementById('preview-content');
+    previewSection.style.display = 'block';
+    previewContent.innerHTML = '<div class="spinner-border spinner-border-sm" role="status"></div> 加载中...';
+    
+    try {
+        const params = new URLSearchParams({
+            student_id: studentId,
+            start_date: startDate,
+            end_date: endDate
+        });
+        
+        const response = await fetch(`/tracking/export?${params.toString()}&preview=true`);
+        const data = await response.json();
+        
+        if (data.success) {
+            let html = `<strong>共 ${data.total} 条学习问题记录：</strong><br>`;
+            html += `<small class="text-muted">`;
+            data.issues.slice(0, 5).forEach(issue => {
+                html += `• ${issue.issue_type}: ${issue.issue_content.substring(0, 30)}${issue.issue_content.length > 30 ? '...' : ''}<br>`;
+            });
+            if (data.issues.length > 5) {
+                html += `... 还有 ${data.issues.length - 5} 条记录`;
+            }
+            html += `</small>`;
+            previewContent.innerHTML = html;
+        } else {
+            previewContent.innerHTML = `<span class="text-danger">${data.message || '获取预览数据失败'}</span>`;
+        }
+    } catch (error) {
+        previewContent.innerHTML = `<span class="text-danger">预览失败: ${error.message}</span>`;
+    }
 }
 
 function toggleSelectAll(checkbox) {
