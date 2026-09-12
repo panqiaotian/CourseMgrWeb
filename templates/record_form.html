@@ -181,61 +181,32 @@
                                                 </select>
                                                 <label for="student_attendance_{{ student.id }}">{{ student.name }}</label>
                                                 <input type="hidden" name="selected_students[]" value="{{ student.id }}">
-                                                <!-- 学习问题跟踪（显示历史记录） -->
+                                                <!-- 学习问题跟踪 -->
                                                 <div class="issue-tracking mt-2 p-2 bg-light rounded small" id="issues-container-{{ student.id }}">
-                                                    {% if student.issues and student.issues|length > 0 %}
-                                                        {% for issue in student.issues %}
-                                                        <div class="issue-entry mb-2" data-issue-index="{{ loop.index0 }}">
-                                                            <div class="d-flex align-items-center gap-1">
-                                                                <select name="issue_type_{{ student.id }}_{{ loop.index0 }}" class="form-select form-select-sm" style="width:110px;">
-                                                                    <option value="" {% if not issue.type %}selected{% endif %}>不记录</option>
-                                                                    <option value="知识点" {% if issue.type == '知识点' %}selected{% endif %}>知识点</option>
-                                                                    <option value="题型" {% if issue.type == '题型' %}selected{% endif %}>题型</option>
-                                                                    <option value="学习习惯" {% if issue.type == '学习习惯' %}selected{% endif %}>学习习惯</option>
-                                                                    <option value="其他问题" {% if issue.type == '其他问题' %}selected{% endif %}>其他问题</option>
-                                                                </select>
-                                                                <input type="text" name="issue_content_{{ student.id }}_{{ loop.index0 }}" 
-                                                                       class="form-control form-control-sm" 
-                                                                       value="{{ issue.content }}"
-                                                                       placeholder="具体问题..." style="width:150px;">
-                                                                <select name="issue_severity_{{ student.id }}_{{ loop.index0 }}" class="form-select form-select-sm" style="width:60px;">
-                                                                    <option value="" {% if not issue.severity %}selected{% endif %}>-</option>
-                                                                    <option value="强" {% if issue.severity == '强' %}selected{% endif %}>强</option>
-                                                                    <option value="中" {% if issue.severity == '中' %}selected{% endif %}>中</option>
-                                                                    <option value="弱" {% if issue.severity == '弱' %}selected{% endif %}>弱</option>
-                                                                </select>
-                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue('{{ student.id }}', {{ loop.index0 }})">
-                                                                    <i class="fas fa-times"></i>
-                                                                </button>
-                                                            </div>
+                                                    <div class="issue-entry mb-2" data-issue-index="0">
+                                                        <div class="d-flex align-items-center gap-1">
+                                                            <select name="issue_type_{{ student.id }}_0" class="form-select form-select-sm" style="width:110px;">
+                                                                <option value="">不记录</option>
+                                                                <option value="知识点">知识点</option>
+                                                                <option value="题型">题型</option>
+                                                                <option value="学习习惯">学习习惯</option>
+                                                                <option value="其他问题">其他问题</option>
+                                                            </select>
+                                                            <input type="text" name="issue_content_{{ student.id }}_0" 
+                                                                   class="form-control form-control-sm" 
+                                                                   placeholder="具体问题..." style="width:150px;">
+                                                            <select name="issue_severity_{{ student.id }}_0" class="form-select form-select-sm" style="width:60px;">
+                                                                <option value="">-</option>
+                                                                <option value="强">强</option>
+                                                                <option value="中">中</option>
+                                                                <option value="弱">弱</option>
+                                                            </select>
+                                                            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="removeIssue('{{ student.id }}', 0)">
+                                                                <i class="fas fa-times"></i>
+                                                            </button>
                                                         </div>
-                                                        {% endfor %}
-                                                    {% else %}
-                                                        <div class="issue-entry mb-2" data-issue-index="0">
-                                                            <div class="d-flex align-items-center gap-1">
-                                                                <select name="issue_type_{{ student.id }}_0" class="form-select form-select-sm" style="width:110px;">
-                                                                    <option value="">不记录</option>
-                                                                    <option value="知识点">知识点</option>
-                                                                    <option value="题型">题型</option>
-                                                                    <option value="学习习惯">学习习惯</option>
-                                                                    <option value="其他问题">其他问题</option>
-                                                                </select>
-                                                                <input type="text" name="issue_content_{{ student.id }}_0" 
-                                                                       class="form-control form-control-sm" 
-                                                                       placeholder="具体问题..." style="width:150px;">
-                                                                <select name="issue_severity_{{ student.id }}_0" class="form-select form-select-sm" style="width:60px;">
-                                                                    <option value="">-</option>
-                                                                    <option value="强">强</option>
-                                                                    <option value="中">中</option>
-                                                                    <option value="弱">弱</option>
-                                                                </select>
-                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue('{{ student.id }}', 0)">
-                                                                    <i class="fas fa-times"></i>
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    {% endif %}
-                                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.addIssue('{{ student.id }}')">
+                                                    </div>
+                                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addIssue('{{ student.id }}')">
                                                         <i class="fas fa-plus"></i> 添加问题
                                                     </button>
                                                 </div>
@@ -518,88 +489,14 @@ $(document).ready(function() {
     
     // 更新分页控制按钮和信息
     function updatePaginationControls(totalPages, totalStudents) {
-        // 更新页码信息
         $('#page-info').text('第 ' + window.currentPage + ' 页，共 ' + totalPages + ' 页');
-        
-        // 更新上一页/下一页按钮状态
         $('#prev-page').prop('disabled', window.currentPage <= 1);
         $('#next-page').prop('disabled', window.currentPage >= totalPages);
-        
-        // 更新学生总数显示
         $('.text-sm.text-muted:contains("共")').text('共 ' + totalStudents + ' 名学生');
-    }
-    
-    // 渲染学生列表（带搜索过滤）
-    function renderStudentsByPage() {
-        // 过滤掉已选的学生
-        var availableStudents = window.allStudents.filter(function(student) {
-            return window.selectedStudentIds.indexOf(student.id.toString()) === -1;
-        });
-        
-        // 应用搜索过滤
-        if (window.searchTerm) {
-            var searchTermLower = window.searchTerm.toLowerCase();
-            availableStudents = availableStudents.filter(function(student) {
-                return student.name.toLowerCase().includes(searchTermLower);
-            });
-        }
-        
-        // 计算总页数
-        var totalPages = Math.ceil(availableStudents.length / window.pageSize);
-        
-        // 确保当前页码有效
-        if (window.currentPage > totalPages) {
-            window.currentPage = totalPages || 1;
-        }
-        
-        // 计算起始和结束索引
-        var startIndex = (window.currentPage - 1) * window.pageSize;
-        var endIndex = Math.min(startIndex + window.pageSize, availableStudents.length);
-        
-        // 获取当前页的学生
-        var currentPageStudents = availableStudents.slice(startIndex, endIndex);
-        
-        // 清空并渲染学生列表
-        $('#available-students').empty();
-        
-        if (currentPageStudents.length === 0) {
-            var emptyHtml = '<div class="list-group-item text-center text-muted">' + 
-                (window.searchTerm ? '未找到匹配的学生' : '暂无可选学生') + 
-                '</div>';
-            $('#available-students').append(emptyHtml);
-        } else {
-            $.each(currentPageStudents, function(index, student) {
-                // 高亮搜索关键词
-                var displayName = student.name;
-                if (window.searchTerm) {
-                    var searchTermLower = window.searchTerm.toLowerCase();
-                    var nameLower = student.name.toLowerCase();
-                    var matchIndex = nameLower.indexOf(searchTermLower);
-                    if (matchIndex !== -1) {
-                        var beforeMatch = student.name.substring(0, matchIndex);
-                        var matchText = student.name.substring(matchIndex, matchIndex + window.searchTerm.length);
-                        var afterMatch = student.name.substring(matchIndex + window.searchTerm.length);
-                        displayName = beforeMatch + '<mark>' + matchText + '</mark>' + afterMatch;
-                    }
-                }
-                
-                var studentHtml = '<div class="list-group-item d-flex justify-content-between align-items-center">' +
-                    '<span>' + displayName + '</span>' +
-                    '<button type="button" class="btn btn-sm btn-success add-student" data-student-id="' + student.id + '" data-student-name="' + student.name + '">' +
-                        '<i class="fas fa-plus"></i>' +
-                    '</button>' +
-                '</div>';
-                $('#available-students').append(studentHtml);
-            });
-        }
-        
-        // 更新分页信息
-        updatePaginationControls(totalPages, availableStudents.length);
     }
     
     // 注册分页控制事件
     function registerPaginationEvents() {
-        // 上一页按钮点击事件
         $('#prev-page').on('click', function() {
             if (window.currentPage > 1) {
                 window.currentPage--;
@@ -607,20 +504,14 @@ $(document).ready(function() {
             }
         });
         
-        // 下一页按钮点击事件
         $('#next-page').on('click', function() {
-            var availableStudents = window.allStudents.filter(function(student) {
-                return window.selectedStudentIds.indexOf(student.id.toString()) === -1;
-            });
-            var totalPages = Math.ceil(availableStudents.length / window.pageSize);
-            
+            var totalPages = Math.ceil(window.allStudents.length / window.pageSize);
             if (window.currentPage < totalPages) {
                 window.currentPage++;
                 renderStudentsByPage();
             }
         });
         
-        // 每页显示数量变化事件
         $('#page-size').on('change', function() {
             window.pageSize = parseInt($(this).val());
             window.currentPage = 1;
@@ -628,36 +519,80 @@ $(document).ready(function() {
         });
     }
     
-    // 注册搜索事件
-    function registerSearchEvents() {
-        // 搜索框输入事件
-        $('#student-search').on('input', function() {
-            window.searchTerm = $(this).val().trim();
-            window.currentPage = 1; // 搜索时重置到第一页
-            renderStudentsByPage();
+    // 搜索功能
+    window.searchTerm = '';
+    
+    // 重写renderStudentsByPage以支持搜索
+    var _origRenderStudentsByPage = renderStudentsByPage;
+    renderStudentsByPage = function() {
+        var students = window.allStudents;
+        var availableStudents = students.filter(function(s) {
+            return window.selectedStudentIds.indexOf(s.id.toString()) === -1;
         });
         
-        // 清除搜索按钮事件
+        if (window.searchTerm) {
+            var term = window.searchTerm.toLowerCase();
+            availableStudents = availableStudents.filter(function(s) {
+                return s.name.toLowerCase().indexOf(term) !== -1;
+            });
+        }
+        
+        var totalPages = Math.ceil(availableStudents.length / window.pageSize);
+        if (window.currentPage > totalPages && totalPages > 0) {
+            window.currentPage = totalPages;
+        }
+        
+        var startIndex = (window.currentPage - 1) * window.pageSize;
+        var endIndex = Math.min(startIndex + window.pageSize, availableStudents.length);
+        var pageStudents = availableStudents.slice(startIndex, endIndex);
+        
+        $('#available-students').empty();
+        
+        if (pageStudents.length === 0) {
+            var msg = window.searchTerm ? '未找到匹配的学生' : '暂无可选学生';
+            $('#available-students').html('<div class="list-group-item text-center text-muted">' + msg + '</div>');
+        } else {
+            $.each(pageStudents, function(i, student) {
+                var displayName = student.name;
+                if (window.searchTerm) {
+                    var idx = student.name.toLowerCase().indexOf(window.searchTerm.toLowerCase());
+                    if (idx !== -1) {
+                        displayName = student.name.substring(0, idx) + 
+                            '<mark>' + student.name.substring(idx, idx + window.searchTerm.length) + '</mark>' + 
+                            student.name.substring(idx + window.searchTerm.length);
+                    }
+                }
+                var html = '<div class="list-group-item d-flex justify-content-between align-items-center">' +
+                    '<span>' + displayName + '</span>' +
+                    '<button type="button" class="btn btn-sm btn-success add-student" data-student-id="' + student.id + '" data-student-name="' + student.name + '">' +
+                        '<i class="fas fa-plus"></i>' +
+                    '</button></div>';
+                $('#available-students').append(html);
+            });
+        }
+        
+        updatePaginationControls(totalPages, availableStudents.length);
+    };
+    
+    // 注册搜索事件
+    function registerSearchEvents() {
+        $('#student-search').on('input', function() {
+            window.searchTerm = $(this).val().trim();
+            window.currentPage = 1;
+            renderStudentsByPage();
+        });
         $('#clear-search').on('click', function() {
             $('#student-search').val('').trigger('input');
         });
-        
-        // 搜索框回车事件
-        $('#student-search').on('keypress', function(e) {
-            if (e.which === 13) { // Enter键
-                e.preventDefault();
-            }
-        });
     }
     
-    // 初始化客户端分页
+    // 初始化
     function initClientPagination() {
         initAllStudents();
         registerPaginationEvents();
         registerSearchEvents();
     }
     
-    // 页面加载完成后初始化
     $(document).ready(function() {
         initClientPagination();
     });
@@ -1308,7 +1243,7 @@ function initFormSubmitHandler() {
                 // 如果只有一个问题条目，不删除，只清空值
                 const entries = $(this).closest('.issue-tracking').find('.issue-entry');
                 if (entries.length > 1) {
-                    window.removeIssue(studentId, 0);
+                    removeIssue(studentId, 0);
                 } else {
                     // 清空第一个条目的值
                     $(this).closest('.issue-entry').find('select').val('').first().trigger('change');
@@ -1317,5 +1252,6 @@ function initFormSubmitHandler() {
             });
         });
     });
+}
 </script>
 {% endblock %}
