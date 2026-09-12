@@ -529,39 +529,8 @@ $(document).ready(function() {
         $('.text-sm.text-muted:contains("共")').text('共 ' + totalStudents + ' 名学生');
     }
     
-    // 注册分页控制事件
-    function registerPaginationEvents() {
-        // 上一页按钮点击事件
-        $('#prev-page').on('click', function() {
-            if (window.currentPage > 1) {
-                window.currentPage--;
-                renderStudentsByPage();
-            }
-        });
-        
-        // 下一页按钮点击事件
-        $('#next-page').on('click', function() {
-            var totalPages = Math.ceil(window.allStudents.length / window.pageSize);
-            if (window.currentPage < totalPages) {
-                window.currentPage++;
-                renderStudentsByPage();
-            }
-        });
-        
-        // 每页显示数量变化事件
-        $('#page-size').on('change', function() {
-            window.pageSize = parseInt($(this).val());
-            window.currentPage = 1;
-            renderStudentsByPage();
-        });
-    }
-    
-    // 添加客户端搜索过滤功能支持
-    window.searchTerm = '';
-    
-    // 重写renderStudentsByPage函数，支持搜索过滤
-    var originalRenderStudentsByPage = renderStudentsByPage;
-    renderStudentsByPage = function() {
+    // 渲染学生列表（带搜索过滤）
+    function renderStudentsByPage() {
         // 过滤掉已选的学生
         var availableStudents = window.allStudents.filter(function(student) {
             return window.selectedStudentIds.indexOf(student.id.toString()) === -1;
@@ -626,11 +595,10 @@ $(document).ready(function() {
         
         // 更新分页信息
         updatePaginationControls(totalPages, availableStudents.length);
-    };
+    }
     
-    // 重写registerPaginationEvents函数中的下一页按钮事件
-    var originalRegisterPaginationEvents = registerPaginationEvents;
-    registerPaginationEvents = function() {
+    // 注册分页控制事件
+    function registerPaginationEvents() {
         // 上一页按钮点击事件
         $('#prev-page').on('click', function() {
             if (window.currentPage > 1) {
@@ -658,20 +626,7 @@ $(document).ready(function() {
             window.currentPage = 1;
             renderStudentsByPage();
         });
-    };
-    
-
-    
-    // 初始化客户端分页
-    function initClientPagination() {
-        initAllStudents();
-        registerPaginationEvents();
     }
-    
-    // 页面加载完成后初始化
-    $(document).ready(function() {
-        initClientPagination();
-    });
     
     // 注册搜索事件
     function registerSearchEvents() {
@@ -695,8 +650,17 @@ $(document).ready(function() {
         });
     }
     
-    // 初始化搜索功能
-    registerSearchEvents();
+    // 初始化客户端分页
+    function initClientPagination() {
+        initAllStudents();
+        registerPaginationEvents();
+        registerSearchEvents();
+    }
+    
+    // 页面加载完成后初始化
+    $(document).ready(function() {
+        initClientPagination();
+    });
     
     // 添加学生
     // 添加学生到已选列表
