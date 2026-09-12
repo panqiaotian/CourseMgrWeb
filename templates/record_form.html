@@ -1344,7 +1344,7 @@ function initFormSubmitHandler() {
                 // 如果只有一个问题条目，不删除，只清空值
                 const entries = $(this).closest('.issue-tracking').find('.issue-entry');
                 if (entries.length > 1) {
-                    removeIssue(studentId, 0);
+                    window.removeIssue(studentId, 0);
                 } else {
                     // 清空第一个条目的值
                     $(this).closest('.issue-entry').find('select').val('').first().trigger('change');
@@ -1353,6 +1353,5 @@ function initFormSubmitHandler() {
             });
         });
     });
-}
 </script>
 {% endblock %}
