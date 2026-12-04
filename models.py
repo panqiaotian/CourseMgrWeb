@@ -22,6 +22,7 @@ class Schedule(Base):
     teacher = Column(String)
     start_time = Column(Time)
     duration = Column(Integer)
+    status = Column(String, default='进行中')  # 状态：进行中 / 已归档
     students = relationship('Student', secondary='schedule_students')
 
 class ScheduleStudent(Base):

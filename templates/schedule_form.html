@@ -91,6 +91,14 @@
                     </div>
                     <div class="invalid-feedback">请选择开始时间</div>
                 </div>
+                <div class="col-md-6 mb-3">
+                    <label for="status" class="form-label">状态</label>
+                    <select class="form-select" id="status" name="status" required>
+                        <option value="进行中" {% if not schedule or schedule.status != '已归档' %}selected{% endif %}>进行中</option>
+                        <option value="已归档" {% if schedule and schedule.status == '已归档' %}selected{% endif %}>已归档</option>
+                    </select>
+                    <div class="form-text">“已归档”的课程不会出现在新建/编辑课程记录的课程安排下拉列表中</div>
+                </div>
             </div>
             
             <div class="mb-3">

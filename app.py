@@ -976,7 +976,9 @@ def add_student():
             db_session.add(new_student)
             db_session.commit()
             flash('学生添加成功！', 'success')
-            return redirect(url_for('students'))
+            # 保留原页面的筛选和分页参数
+            current_params = {k: request.form.get(k, '') for k in ['page', 'per_page', 'search', 'type_filter', 'status_filter', 'sort_by', 'sort_order'] if request.form.get(k)}
+            return redirect(url_for('students', **current_params))
         except Exception as e:
             db_session.rollback()
             flash(f'添加失败: {str(e)}', 'danger')
@@ -1006,7 +1008,9 @@ def edit_student(student_id):
             try:
                 db_session.commit()
                 flash('学生信息更新成功！', 'success')
-                return redirect(url_for('students'))
+                # 保留原页面的筛选和分页参数（从POST表单数据中读取）
+                current_params = {k: request.form.get(k, '') for k in ['page', 'per_page', 'search', 'type_filter', 'status_filter', 'sort_by', 'sort_order'] if request.form.get(k) not in [None, '']}
+                return redirect(url_for('students', **current_params))
             except Exception as e:
                 db_session.rollback()
                 flash(f'更新失败: {str(e)}', 'danger')
@@ -1041,7 +1045,9 @@ def delete_student(student_id):
     finally:
         db_session.close()
         
-    return redirect(url_for('students'))
+    # 保留原页面的筛选和分页参数
+    current_params = {k: request.args.get(k, '') for k in ['page', 'per_page', 'search', 'type_filter', 'status_filter', 'sort_by', 'sort_order'] if request.args.get(k)}
+    return redirect(url_for('students', **current_params))
 
 # 年级顺序表（用于自动升年级）
 GRADE_SEQUENCE = [
@@ -1159,12 +1165,20 @@ def schedules():
         per_page = request.args.get('per_page', 10, type=int)
         teacher_filter = request.args.get('teacher', '全部')
         search = request.args.get('search', '', type=str)
+        # 状态筛选，默认只展示"进行中"的课程安排
+        status_filter = request.args.get('status', '进行中')
+        if status_filter not in ('全部', '进行中', '已归档'):
+            status_filter = '进行中'
         
         # 验证分页参数
         page, per_page, search = validate_pagination_params(page, per_page, search)
         
         # 构建查询
         query = db_session.query(Schedule)
+        
+        # 添加状态筛选
+        if status_filter != '全部':
+            query = query.filter(Schedule.status == status_filter)
         
         # 添加教师筛选
         if teacher_filter != '全部':
@@ -1221,6 +1235,7 @@ def schedules():
                     'teacher': s.teacher,
                     'start_time': s.start_time.strftime('%H:%M'),
                     'duration': s.duration,
+                    'status': s.status or '进行中',
                     'student_count': len(s.students)
                 } for s in schedules_list],
                 'total': total,
@@ -1238,7 +1253,11 @@ def schedules():
                                per_page=per_page,
                                search=search,
                                sort_by=sort_by,
-                               sort_order=sort_order)
+                               sort_order=sort_order,
+                               status=status_filter,
+                               schedule_total=db_session.query(Schedule).count(),
+                               active_total=db_session.query(Schedule).filter(Schedule.status == '进行中').count(),
+                               archived_total=db_session.query(Schedule).filter(Schedule.status == '已归档').count())
     finally:
         db_session.close()
 
@@ -1268,7 +1287,8 @@ def add_schedule():
                     date_type=date_type,
                     teacher=teacher,
                     start_time=start_time_obj,
-                    duration=duration
+                    duration=duration,
+                    status=request.form.get('status') or '进行中'
                 )
                 
                 if student_ids:
@@ -1285,7 +1305,7 @@ def add_schedule():
                 per_page_num = request.args.get('per_page', '10')
                 sort_by_param = request.args.get('sort_by', 'id')
                 sort_order_param = request.args.get('sort_order', 'desc')
-                return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
+                return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, status=request.args.get('status', '进行中')))
             except Exception as e:
                 db_session.rollback()
                 flash(f'添加失败: {str(e)}', 'danger')
@@ -1314,7 +1334,7 @@ def edit_schedule(schedule_id):
             per_page_num = request.args.get('per_page', '10')
             sort_by_param = request.args.get('sort_by', 'id')
             sort_order_param = request.args.get('sort_order', 'desc')
-            return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
+            return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, status=request.args.get('status', '进行中')))
         
         if request.method == 'POST':
             schedule.subject = request.form.get('subject')
@@ -1325,6 +1345,7 @@ def edit_schedule(schedule_id):
                 minute=int(request.form.get('start_minute'))
             )
             schedule.duration = int(request.form.get('duration'))
+            schedule.status = request.form.get('status') or '进行中'
             
             # 更新关联的学生
             student_ids = request.form.getlist('student_ids')
@@ -1344,7 +1365,7 @@ def edit_schedule(schedule_id):
                 per_page_num = request.args.get('per_page', '10')
                 sort_by_param = request.args.get('sort_by', 'id')
                 sort_order_param = request.args.get('sort_order', 'desc')
-                return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
+                return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, status=request.form.get('status', '进行中')))
             except Exception as e:
                 db_session.rollback()
                 flash(f'更新失败: {str(e)}', 'danger')
@@ -1383,7 +1404,7 @@ def delete_schedule(schedule_id):
                 per_page_num = request.args.get('per_page', '10')
                 sort_by_param = request.args.get('sort_by', 'id')
                 sort_order_param = request.args.get('sort_order', 'desc')
-                return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
+                return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, status=request.args.get('status', '进行中')))
         finally:
             db_session.close()
     else:
@@ -1395,7 +1416,7 @@ def delete_schedule(schedule_id):
         per_page_num = request.args.get('per_page', '10')
         sort_by_param = request.args.get('sort_by', 'id')
         sort_order_param = request.args.get('sort_order', 'desc')
-        return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
+        return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, status=request.args.get('status', '进行中')))
     
     # 执行删除操作
     db_session = Session()
@@ -1410,7 +1431,7 @@ def delete_schedule(schedule_id):
             per_page_num = request.args.get('per_page', '10')
             sort_by_param = request.args.get('sort_by', 'id')
             sort_order_param = request.args.get('sort_order', 'desc')
-            return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
+            return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, status=request.args.get('status', '进行中')))
         
         db_session.delete(schedule)
         db_session.commit()
@@ -1428,7 +1449,79 @@ def delete_schedule(schedule_id):
     per_page_num = request.args.get('per_page', '10')
     sort_by_param = request.args.get('sort_by', 'id')
     sort_order_param = request.args.get('sort_order', 'desc')
-    return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
+    return redirect(url_for('schedules', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, status=request.args.get('status', '进行中')))
+
+# 切换课程安排状态路由（进行中 / 已归档）
+@app.route('/schedules/toggle_status/<int:schedule_id>', methods=['POST'])
+@login_required
+def toggle_schedule_status(schedule_id):
+    db_session = Session()
+    try:
+        schedule = db_session.get(Schedule, schedule_id)
+        if not schedule:
+            flash('课程安排不存在！', 'danger')
+        else:
+            current = schedule.status or '进行中'
+            if current == '已归档':
+                schedule.status = '进行中'
+                flash(f'课程安排「{schedule.subject}」已恢复为进行中！', 'success')
+            else:
+                schedule.status = '已归档'
+                flash(f'课程安排「{schedule.subject}」已归档！', 'success')
+            db_session.commit()
+    except Exception as e:
+        db_session.rollback()
+        flash(f'状态更新失败: {str(e)}', 'danger')
+    finally:
+        db_session.close()
+    
+    return redirect(url_for('schedules',
+                            teacher=request.args.get('teacher', '全部'),
+                            search=request.args.get('search', ''),
+                            page=request.args.get('page', '1'),
+                            per_page=request.args.get('per_page', '10'),
+                            sort_by=request.args.get('sort_by', 'id'),
+                            sort_order=request.args.get('sort_order', 'desc'),
+                            status=request.args.get('status', '进行中')))
+
+# 批量归档课程安排路由
+@app.route('/schedules/batch_archive', methods=['POST'])
+@login_required
+def batch_archive_schedules():
+    schedule_ids = [sid for sid in request.form.getlist('schedule_ids') if sid.isdigit()]
+    db_session = Session()
+    try:
+        if not schedule_ids:
+            flash('请先选择要归档的课程安排！', 'danger')
+        else:
+            schedules = db_session.query(Schedule).filter(
+                Schedule.id.in_(schedule_ids),
+                Schedule.status != '已归档'
+            ).all()
+            archived_count = len(schedules)
+            for s in schedules:
+                s.status = '已归档'
+            db_session.commit()
+            
+            if archived_count:
+                flash(f'已成功归档 {archived_count} 个课程安排！', 'success')
+            skipped = len(schedule_ids) - archived_count
+            if skipped:
+                flash(f'{skipped} 个课程安排已处于归档状态，已自动跳过。', 'info')
+    except Exception as e:
+        db_session.rollback()
+        flash(f'批量归档失败: {str(e)}', 'danger')
+    finally:
+        db_session.close()
+    
+    return redirect(url_for('schedules',
+                            teacher=request.args.get('teacher', '全部'),
+                            search=request.args.get('search', ''),
+                            page=request.args.get('page', '1'),
+                            per_page=request.args.get('per_page', '10'),
+                            sort_by=request.args.get('sort_by', 'id'),
+                            sort_order=request.args.get('sort_order', 'desc'),
+                            status=request.args.get('status', '进行中')))
 
 # 课程记录路由
 @app.route('/records')
@@ -1954,8 +2047,8 @@ def add_record():
                       f'has_errors={len(form_errors) > 0}, has_prefill={len(form_data) > 0}, ' +
                       f'selected_students_count={len(selected_students)}')
         
-        # 查询课程安排供选择
-        schedules = db_session.query(Schedule).all()
+        # 查询课程安排供选择（仅展示进行中的课程）
+        schedules = db_session.query(Schedule).filter(Schedule.status == '进行中').all()
         
         # 构建学生查询，支持搜索过滤
         student_query = db_session.query(Student)
@@ -2028,8 +2121,8 @@ def add_record():
 def batch_add_records_get():
     db_session = Session()
     try:
-        # 获取所有课程安排供选择
-        schedules = db_session.query(Schedule).all()
+        # 获取所有进行中的课程安排供选择
+        schedules = db_session.query(Schedule).filter(Schedule.status == '进行中').all()
         
         # 获取当前筛选参数并传递到模板
         current_teacher = request.args.get('teacher', '全部')
@@ -2295,7 +2388,7 @@ def edit_record(record_id):
                 page_num = request.form.get('current_page', '1')
                 per_page_num = request.form.get('current_per_page', '10')
                 sort_by_param = request.form.get('current_sort_by', 'id')
-                semester_param = request.form.get('semester', '')
+                semester_param = request.form.get('current_semester', '')
                 sort_order_param = request.form.get('current_sort_order', 'desc')
                 return redirect(url_for('records', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, semester=semester_param))
             except Exception as e:
@@ -2311,9 +2404,9 @@ def edit_record(record_id):
                 sort_order_param = request.args.get('sort_order', 'desc')
                 return redirect(url_for('edit_record', record_id=record_id, teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
         
-        # 获取所有学生和课程安排供选择
+        # 获取所有学生和进行中的课程安排供选择
         students = db_session.query(Student).all()
-        schedules = db_session.query(Schedule).all()
+        schedules = db_session.query(Schedule).filter(Schedule.status == '进行中').all()
         
         # 获取当前筛选和排序参数
         current_teacher = request.args.get('teacher', '全部')
@@ -2448,14 +2541,14 @@ def delete_record(record_id):
     finally:
         db_session.close()
         
-    # 获取当前筛选和排序参数并传递
-    teacher_filter = request.args.get('teacher', '全部')
-    search_term = request.args.get('search', '')
-    page_num = request.args.get('page', '1')
-    per_page_num = request.args.get('per_page', '10')
-    semester_param = request.args.get('semester', '')
-    sort_by_param = request.args.get('sort_by', 'id')
-    sort_order_param = request.args.get('sort_order', 'desc')
+    # 获取当前筛选和排序参数并传递（从 POST 表单的 current_* 字段读取）
+    teacher_filter = request.form.get('current_teacher', '全部')
+    search_term = request.form.get('current_search', '')
+    page_num = request.form.get('current_page', '1')
+    per_page_num = request.form.get('current_per_page', '10')
+    semester_param = request.form.get('current_semester', '')
+    sort_by_param = request.form.get('current_sort_by', 'id')
+    sort_order_param = request.form.get('current_sort_order', 'desc')
     return redirect(url_for('records', teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param, semester=semester_param))
 
 # 班级管理路由
@@ -4843,7 +4936,7 @@ def export_student_report():
             return jsonify({
                 'success': True,
                 'total': len(issues),
-                'issues': [{'issue_type': i.issue_type, 'issue_content': i.issue_content} for i in issues[:10]]
+                'issues': [{'issue_type': i.issue_type, 'issue_content': i.issue_content, 'status': i.status} for i in issues[:10]]
             })
         
         if fmt == 'pdf':
