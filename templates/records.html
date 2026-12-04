@@ -221,6 +221,7 @@
                                 <input type="hidden" name="current_per_page" value="{{ per_page }}"/>
                                 <input type="hidden" name="current_sort_by" value="{{ sort_by }}"/>
                                 <input type="hidden" name="current_sort_order" value="{{ sort_order }}"/>
+                                <input type="hidden" name="current_semester" value="{{ current_semester|default("") }}"/>
                                 <button type="submit" class="btn btn-sm btn-danger"
                                     onclick="return confirm('确定要删除课程记录 #{{ record.id }}吗？')">
                                     删除

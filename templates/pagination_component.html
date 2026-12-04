@@ -1,20 +1,21 @@
 <!-- 统一的分页导航组件 -->
 <!-- 使用方法: 在需要的地方引用此组件 -->
 <!-- 需要的变量: total, per_page, page, search, route_name -->
-<!-- 可选变量: teacher, sort_by, sort_order -->
+<!-- 可选变量: teacher, sort_by, sort_order, semester, current_semester -->
 
+{% set _semester = (semester if semester is defined else none) or (current_semester if current_semester is defined else none) or none %}
 {% if total > per_page %}
 <nav aria-label="{{ aria_label or '列表分页' }}">
     <ul class="pagination justify-content-center">
         {% set total_pages = (total + per_page - 1) // per_page %}
-        
+
         <!-- 首页 -->
         {% if page > 1 %}
         <li class="page-item">
-            <a class="page-link" href="{{ url_for(route_name, page=1, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none) }}">首页</a>
+            <a class="page-link" href="{{ url_for(route_name, page=1, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none, semester=_semester) }}">首页</a>
         </li>
         <li class="page-item">
-            <a class="page-link" href="{{ url_for(route_name, page=page-1, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none) }}">上一页</a>
+            <a class="page-link" href="{{ url_for(route_name, page=page-1, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none, semester=_semester) }}">上一页</a>
         </li>
         {% else %}
         <li class="page-item disabled">
@@ -33,7 +34,7 @@
             </li>
             {% else %}
             <li class="page-item">
-                <a class="page-link" href="{{ url_for(route_name, page=p, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none) }}">{{ p }}</a>
+                <a class="page-link" href="{{ url_for(route_name, page=p, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none, semester=_semester) }}">{{ p }}</a>
             </li>
             {% endif %}
         {% endfor %}
@@ -41,10 +42,10 @@
         <!-- 末页 -->
         {% if page < total_pages %}
         <li class="page-item">
-            <a class="page-link" href="{{ url_for(route_name, page=page+1, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none) }}">下一页</a>
+            <a class="page-link" href="{{ url_for(route_name, page=page+1, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none, semester=_semester) }}">下一页</a>
         </li>
         <li class="page-item">
-            <a class="page-link" href="{{ url_for(route_name, page=total_pages, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none) }}">末页</a>
+            <a class="page-link" href="{{ url_for(route_name, page=total_pages, per_page=per_page, search=search, teacher=teacher if teacher is defined else none, sort_by=sort_by if sort_by is defined else none, sort_order=sort_order if sort_order is defined else none, semester=_semester) }}">末页</a>
         </li>
         {% else %}
         <li class="page-item disabled">

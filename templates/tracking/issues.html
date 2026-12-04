@@ -426,7 +426,8 @@ async function previewReport() {
             let html = `<strong>共 ${data.total} 条学习问题记录：</strong><br>`;
             html += `<small class="text-muted">`;
             data.issues.slice(0, 5).forEach(issue => {
-                html += `• ${issue.issue_type}: ${issue.issue_content.substring(0, 30)}${issue.issue_content.length > 30 ? '...' : ''}<br>`;
+                const statusBadge = `<span class="badge bg-${issue.status === '已掌握' ? 'success' : issue.status === '待跟进' ? 'danger' : 'warning'}">${issue.status}</span>`;
+                html += `• ${statusBadge} ${issue.issue_type}: ${issue.issue_content.substring(0, 30)}${issue.issue_content.length > 30 ? '...' : ''}<br>`;
             });
             if (data.issues.length > 5) {
                 html += `... 还有 ${data.issues.length - 5} 条记录`;
@@ -459,9 +460,10 @@ function batchUpdateStatus(status) {
     
     if (!confirm(`确定要将选中的 ${selected.length} 个问题标记为"${status}"吗？`)) return;
     
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     fetch('/tracking/issues/batch-update', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
         body: JSON.stringify({ issue_ids: selected, status })
     })
     .then(r => r.json())
@@ -547,10 +549,11 @@ function saveIssueUpdate() {
     const issueId = document.getElementById('update-issue-id').value;
     const status = document.getElementById('update-issue-status').value;
     const notes = document.getElementById('update-issue-notes').value;
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     
     fetch(`/tracking/issues/${issueId}/update`, {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
         body: JSON.stringify({ status, notes })
     })
     .then(r => r.json())

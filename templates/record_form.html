@@ -183,29 +183,58 @@
                                                 <input type="hidden" name="selected_students[]" value="{{ student.id }}">
                                                 <!-- 学习问题跟踪 -->
                                                 <div class="issue-tracking mt-2 p-2 bg-light rounded small" id="issues-container-{{ student.id }}">
-                                                    <div class="issue-entry mb-2" data-issue-index="0">
-                                                        <div class="d-flex align-items-center gap-1">
-                                                            <select name="issue_type_{{ student.id }}_0" class="form-select form-select-sm" style="width:110px;">
-                                                                <option value="">不记录</option>
-                                                                <option value="知识点">知识点</option>
-                                                                <option value="题型">题型</option>
-                                                                <option value="学习习惯">学习习惯</option>
-                                                                <option value="其他问题">其他问题</option>
-                                                            </select>
-                                                            <input type="text" name="issue_content_{{ student.id }}_0" 
-                                                                   class="form-control form-control-sm" 
-                                                                   placeholder="具体问题..." style="width:150px;">
-                                                            <select name="issue_severity_{{ student.id }}_0" class="form-select form-select-sm" style="width:60px;">
-                                                                <option value="">-</option>
-                                                                <option value="强">强</option>
-                                                                <option value="中">中</option>
-                                                                <option value="弱">弱</option>
-                                                            </select>
-                                                            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="removeIssue('{{ student.id }}', 0)">
-                                                                <i class="fas fa-times"></i>
-                                                            </button>
+                                                    {% if student.issues and student.issues|length > 0 %}
+                                                        {% for issue in student.issues %}
+                                                        <div class="issue-entry mb-2" data-issue-index="{{ loop.index0 }}">
+                                                            <div class="d-flex align-items-center gap-1">
+                                                                <select name="issue_type_{{ student.id }}_{{ loop.index0 }}" class="form-select form-select-sm" style="width:110px;">
+                                                                    <option value="">不记录</option>
+                                                                    <option value="知识点" {% if issue.type == '知识点' %}selected{% endif %}>知识点</option>
+                                                                    <option value="题型" {% if issue.type == '题型' %}selected{% endif %}>题型</option>
+                                                                    <option value="学习习惯" {% if issue.type == '学习习惯' %}selected{% endif %}>学习习惯</option>
+                                                                    <option value="其他问题" {% if issue.type == '其他问题' %}selected{% endif %}>其他问题</option>
+                                                                </select>
+                                                                <input type="text" name="issue_content_{{ student.id }}_{{ loop.index0 }}" 
+                                                                       class="form-control form-control-sm" 
+                                                                       placeholder="具体问题..." style="width:150px;"
+                                                                       value="{{ issue.content }}">
+                                                                <select name="issue_severity_{{ student.id }}_{{ loop.index0 }}" class="form-select form-select-sm" style="width:60px;">
+                                                                    <option value="" {% if not issue.severity %}selected{% endif %}>-</option>
+                                                                    <option value="强" {% if issue.severity == '强' %}selected{% endif %}>强</option>
+                                                                    <option value="中" {% if issue.severity == '中' %}selected{% endif %}>中</option>
+                                                                    <option value="弱" {% if issue.severity == '弱' %}selected{% endif %}>弱</option>
+                                                                </select>
+                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="removeIssue('{{ student.id }}', {{ loop.index0 }})">
+                                                                    <i class="fas fa-times"></i>
+                                                                </button>
+                                                            </div>
                                                         </div>
-                                                    </div>
+                                                        {% endfor %}
+                                                    {% else %}
+                                                        <div class="issue-entry mb-2" data-issue-index="0">
+                                                            <div class="d-flex align-items-center gap-1">
+                                                                <select name="issue_type_{{ student.id }}_0" class="form-select form-select-sm" style="width:110px;">
+                                                                    <option value="">不记录</option>
+                                                                    <option value="知识点">知识点</option>
+                                                                    <option value="题型">题型</option>
+                                                                    <option value="学习习惯">学习习惯</option>
+                                                                    <option value="其他问题">其他问题</option>
+                                                                </select>
+                                                                <input type="text" name="issue_content_{{ student.id }}_0" 
+                                                                       class="form-control form-control-sm" 
+                                                                       placeholder="具体问题..." style="width:150px;">
+                                                                <select name="issue_severity_{{ student.id }}_0" class="form-select form-select-sm" style="width:60px;">
+                                                                    <option value="" selected>-</option>
+                                                                    <option value="强">强</option>
+                                                                    <option value="中">中</option>
+                                                                    <option value="弱">弱</option>
+                                                                </select>
+                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="removeIssue('{{ student.id }}', 0)">
+                                                                    <i class="fas fa-times"></i>
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    {% endif %}
                                                     <button type="button" class="btn btn-sm btn-outline-primary" onclick="addIssue('{{ student.id }}')">
                                                         <i class="fas fa-plus"></i> 添加问题
                                                     </button>
@@ -235,29 +264,59 @@
                                                     <input type="hidden" name="selected_students[]" value="{{ student_id }}">
                                                     <!-- 学习问题跟踪 -->
                                                     <div class="issue-tracking mt-2 p-2 bg-light rounded small" id="issues-container-{{ student_id }}">
-                                                        <div class="issue-entry mb-2" data-issue-index="0">
-                                                            <div class="d-flex align-items-center gap-1">
-                                                                <select name="issue_type_{{ student_id }}_0" class="form-select form-select-sm" style="width:110px;">
-                                                                    <option value="">不记录</option>
-                                                                    <option value="知识点">知识点</option>
-                                                                    <option value="题型">题型</option>
-                                                                    <option value="学习习惯">学习习惯</option>
-                                                                    <option value="其他问题">其他问题</option>
-                                                                </select>
-                                                                <input type="text" name="issue_content_{{ student_id }}_0" 
-                                                                       class="form-control form-control-sm" 
-                                                                       placeholder="具体问题..." style="width:150px;">
-                                                                <select name="issue_severity_{{ student_id }}_0" class="form-select form-select-sm" style="width:60px;">
-                                                                    <option value="">-</option>
-                                                                    <option value="强">强</option>
-                                                                    <option value="中">中</option>
-                                                                    <option value="弱">弱</option>
-                                                                </select>
-                                                                <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue('{{ student_id }}', 0)">
-                                                                    <i class="fas fa-times"></i>
-                                                                </button>
+                                                        {% set selected_issues = record_students|selectattr('id', 'equalto', student_id)|map(attribute='issues')|first %}
+                                                        {% if selected_issues and selected_issues|length > 0 %}
+                                                            {% for issue in selected_issues %}
+                                                            <div class="issue-entry mb-2" data-issue-index="{{ loop.index0 }}">
+                                                                <div class="d-flex align-items-center gap-1">
+                                                                    <select name="issue_type_{{ student_id }}_{{ loop.index0 }}" class="form-select form-select-sm" style="width:110px;">
+                                                                        <option value="">不记录</option>
+                                                                        <option value="知识点" {% if issue.type == '知识点' %}selected{% endif %}>知识点</option>
+                                                                        <option value="题型" {% if issue.type == '题型' %}selected{% endif %}>题型</option>
+                                                                        <option value="学习习惯" {% if issue.type == '学习习惯' %}selected{% endif %}>学习习惯</option>
+                                                                        <option value="其他问题" {% if issue.type == '其他问题' %}selected{% endif %}>其他问题</option>
+                                                                    </select>
+                                                                    <input type="text" name="issue_content_{{ student_id }}_{{ loop.index0 }}" 
+                                                                           class="form-control form-control-sm" 
+                                                                           placeholder="具体问题..." style="width:150px;"
+                                                                           value="{{ issue.content }}">
+                                                                    <select name="issue_severity_{{ student_id }}_{{ loop.index0 }}" class="form-select form-select-sm" style="width:60px;">
+                                                                        <option value="" {% if not issue.severity %}selected{% endif %}>-</option>
+                                                                        <option value="强" {% if issue.severity == '强' %}selected{% endif %}>强</option>
+                                                                        <option value="中" {% if issue.severity == '中' %}selected{% endif %}>中</option>
+                                                                        <option value="弱" {% if issue.severity == '弱' %}selected{% endif %}>弱</option>
+                                                                    </select>
+                                                                    <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue('{{ student_id }}', {{ loop.index0 }})">
+                                                                        <i class="fas fa-times"></i>
+                                                                    </button>
+                                                                </div>
                                                             </div>
-                                                        </div>
+                                                            {% endfor %}
+                                                        {% else %}
+                                                            <div class="issue-entry mb-2" data-issue-index="0">
+                                                                <div class="d-flex align-items-center gap-1">
+                                                                    <select name="issue_type_{{ student_id }}_0" class="form-select form-select-sm" style="width:110px;">
+                                                                        <option value="">不记录</option>
+                                                                        <option value="知识点">知识点</option>
+                                                                        <option value="题型">题型</option>
+                                                                        <option value="学习习惯">学习习惯</option>
+                                                                        <option value="其他问题">其他问题</option>
+                                                                    </select>
+                                                                    <input type="text" name="issue_content_{{ student_id }}_0" 
+                                                                           class="form-control form-control-sm" 
+                                                                           placeholder="具体问题..." style="width:150px;">
+                                                                    <select name="issue_severity_{{ student_id }}_0" class="form-select form-select-sm" style="width:60px;">
+                                                                        <option value="" selected>-</option>
+                                                                        <option value="强">强</option>
+                                                                        <option value="中">中</option>
+                                                                        <option value="弱">弱</option>
+                                                                    </select>
+                                                                    <button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue('{{ student_id }}', 0)">
+                                                                        <i class="fas fa-times"></i>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        {% endif %}
                                                         <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.addIssue('{{ student_id }}')">
                                                             <i class="fas fa-plus"></i> 添加问题
                                                         </button>
@@ -360,7 +419,7 @@
             </div>
             
             <div class="d-flex justify-content-between">
-                <a href="{{ url_for('records', teacher=current_teacher, search=current_search, page=current_page, per_page=current_per_page, sort_by=current_sort_by, sort_order=current_sort_order) }}" class="btn btn-secondary">返回</a>
+                <a href="{{ url_for('records', teacher=current_teacher, search=current_search, page=current_page, per_page=current_per_page, sort_by=current_sort_by, sort_order=current_sort_order, semester=current_semester|default("")) }}" class="btn btn-secondary">返回</a>
                 <button type="submit" class="btn btn-primary">保存</button>
             </div>
         </form>
@@ -609,7 +668,7 @@ $(document).ready(function() {
             return;
         }
         
-        // 创建已选学生项
+        // 创建已选学生项（包含学习问题跟踪区块）
         var selectedStudentHtml = '<div class="list-group-item d-flex justify-content-between align-items-center">' +
             '<div>' +
                 '<select name="student_attendance_' + studentId + '" id="student_attendance_' + studentId + '" class="form-select form-select-sm d-inline-block" style="width: 100px;">' +
@@ -620,6 +679,30 @@ $(document).ready(function() {
                 '</select>' +
                 '<label for="student_attendance_' + studentId + '">' + studentName + '</label>' +
                 '<input type="hidden" name="selected_students[]" value="' + studentId + '">' +
+                '<div class="issue-tracking mt-2 p-2 bg-light rounded small" id="issues-container-' + studentId + '">' +
+                    '<div class="issue-entry mb-2" data-issue-index="0">' +
+                        '<div class="d-flex align-items-center gap-1">' +
+                            '<select name="issue_type_' + studentId + '_0" class="form-select form-select-sm" style="width:110px;">' +
+                                '<option value="">不记录</option>' +
+                                '<option value="知识点">知识点</option>' +
+                                '<option value="题型">题型</option>' +
+                                '<option value="学习习惯">学习习惯</option>' +
+                                '<option value="其他问题">其他问题</option>' +
+                            '</select>' +
+                            '<input type="text" name="issue_content_' + studentId + '_0" class="form-control form-control-sm" placeholder="具体问题..." style="width:150px;">' +
+                            '<select name="issue_severity_' + studentId + '_0" class="form-select form-select-sm" style="width:60px;">' +
+                                '<option value="" selected>-</option>' +
+                                '<option value="强">强</option>' +
+                                '<option value="中">中</option>' +
+                                '<option value="弱">弱</option>' +
+                            '</select>' +
+                            '<button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue(\'' + studentId + '\', 0)"><i class="fas fa-times"></i></button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary" onclick="window.addIssue(\'' + studentId + '\')">' +
+                        '<i class="fas fa-plus"></i> 添加问题' +
+                    '</button>' +
+                '</div>' +
             '</div>' +
             '<button type="button" class="btn btn-sm btn-danger remove-student" data-student-id="' + studentId + '">' +
                 '<i class="fas fa-times"></i>' +
@@ -948,7 +1031,7 @@ function initScheduleSearch() {
                     
                     // 如果学生在课程安排的学生列表中，则添加到已选列表
                     if (studentIds.indexOf(studentId) > -1) {
-                        // 创建已选学生项
+                        // 创建已选学生项（包含学习问题跟踪区块）
                         var selectedStudentHtml = '<div class="list-group-item d-flex justify-content-between align-items-center">' +
                             '<div>' +
                                 '<select name="student_attendance_' + studentId + '" id="student_attendance_' + studentId + '" class="form-select form-select-sm d-inline-block" style="width: 100px;">' +
@@ -959,6 +1042,30 @@ function initScheduleSearch() {
                                 '</select>' +
                                 '<label for="student_attendance_' + studentId + '">' + studentName + '</label>' +
                                 '<input type="hidden" name="selected_students[]" value="' + studentId + '">' +
+                                '<div class="issue-tracking mt-2 p-2 bg-light rounded small" id="issues-container-' + studentId + '">' +
+                                    '<div class="issue-entry mb-2" data-issue-index="0">' +
+                                        '<div class="d-flex align-items-center gap-1">' +
+                                            '<select name="issue_type_' + studentId + '_0" class="form-select form-select-sm" style="width:110px;">' +
+                                                '<option value="">不记录</option>' +
+                                                '<option value="知识点">知识点</option>' +
+                                                '<option value="题型">题型</option>' +
+                                                '<option value="学习习惯">学习习惯</option>' +
+                                                '<option value="其他问题">其他问题</option>' +
+                                            '</select>' +
+                                            '<input type="text" name="issue_content_' + studentId + '_0" class="form-control form-control-sm" placeholder="具体问题..." style="width:150px;">' +
+                                            '<select name="issue_severity_' + studentId + '_0" class="form-select form-select-sm" style="width:60px;">' +
+                                                '<option value="" selected>-</option>' +
+                                                '<option value="强">强</option>' +
+                                                '<option value="中">中</option>' +
+                                                '<option value="弱">弱</option>' +
+                                            '</select>' +
+                                            '<button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue(\'' + studentId + '\', 0)"><i class="fas fa-times"></i></button>' +
+                                        '</div>' +
+                                    '</div>' +
+                                    '<button type="button" class="btn btn-sm btn-outline-primary" onclick="window.addIssue(\'' + studentId + '\')">' +
+                                        '<i class="fas fa-plus"></i> 添加问题' +
+                                    '</button>' +
+                                '</div>' +
                             '</div>' +
                             '<button type="button" class="btn btn-sm btn-danger remove-student" data-student-id="' + studentId + '">' +
                                 '<i class="fas fa-times"></i>' +
@@ -997,7 +1104,7 @@ function initScheduleSearch() {
                             if (window.allStudents[k].id == studentId) {
                                 var studentName = window.allStudents[k].name;
                                 
-                                // 创建已选学生项
+                                // 创建已选学生项（包含学习问题跟踪区块）
                                 var selectedStudentHtml = '<div class="list-group-item d-flex justify-content-between align-items-center">' +
                                     '<div>' +
                                         '<select name="student_attendance_' + studentId + '" id="student_attendance_' + studentId + '" class="form-select form-select-sm d-inline-block" style="width: 100px;">' +
@@ -1008,6 +1115,30 @@ function initScheduleSearch() {
                                         '</select>' +
                                         '<label for="student_attendance_' + studentId + '">' + studentName + '</label>' +
                                         '<input type="hidden" name="selected_students[]" value="' + studentId + '">' +
+                                        '<div class="issue-tracking mt-2 p-2 bg-light rounded small" id="issues-container-' + studentId + '">' +
+                                            '<div class="issue-entry mb-2" data-issue-index="0">' +
+                                                '<div class="d-flex align-items-center gap-1">' +
+                                                    '<select name="issue_type_' + studentId + '_0" class="form-select form-select-sm" style="width:110px;">' +
+                                                        '<option value="">不记录</option>' +
+                                                        '<option value="知识点">知识点</option>' +
+                                                        '<option value="题型">题型</option>' +
+                                                        '<option value="学习习惯">学习习惯</option>' +
+                                                        '<option value="其他问题">其他问题</option>' +
+                                                    '</select>' +
+                                                    '<input type="text" name="issue_content_' + studentId + '_0" class="form-control form-control-sm" placeholder="具体问题..." style="width:150px;">' +
+                                                    '<select name="issue_severity_' + studentId + '_0" class="form-select form-select-sm" style="width:60px;">' +
+                                                        '<option value="" selected>-</option>' +
+                                                        '<option value="强">强</option>' +
+                                                        '<option value="中">中</option>' +
+                                                        '<option value="弱">弱</option>' +
+                                                    '</select>' +
+                                                    '<button type="button" class="btn btn-sm btn-outline-danger btn-remove-issue" onclick="window.removeIssue(\'' + studentId + '\', 0)"><i class="fas fa-times"></i></button>' +
+                                                '</div>' +
+                                            '</div>' +
+                                            '<button type="button" class="btn btn-sm btn-outline-primary" onclick="window.addIssue(\'' + studentId + '\')">' +
+                                                '<i class="fas fa-plus"></i> 添加问题' +
+                                            '</button>' +
+                                        '</div>' +
                                     '</div>' +
                                     '<button type="button" class="btn btn-sm btn-danger remove-student" data-student-id="' + studentId + '">' +
                                         '<i class="fas fa-times"></i>' +
