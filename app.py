@@ -1524,6 +1524,27 @@ def batch_archive_schedules():
                             status=request.args.get('status', '进行中')))
 
 # 课程记录路由
+def get_visible_schedules(db_session):
+    """获取课程记录表单可选的课程安排列表：
+    - 管理员：所有进行中的课程
+    - 老师：仅自己进行中的课程（优先按关联教师档案匹配，其次按账号姓名匹配）
+    """
+    query = db_session.query(Schedule).filter(Schedule.status == '进行中')
+    if not hasattr(current_user, 'role') or current_user.role != 'admin':
+        teacher_name = None
+        # 优先通过用户账号关联的教师档案匹配（直接查表，避免游离对象懒加载失败）
+        try:
+            teacher = db_session.query(Teacher).filter_by(user_id=current_user.id).first()
+            if teacher:
+                teacher_name = teacher.name
+        except Exception:
+            teacher_name = None
+        # 未关联教师档案时，退而用账号姓名匹配
+        if not teacher_name:
+            teacher_name = current_user.name
+        query = query.filter(Schedule.teacher == teacher_name)
+    return query.all()
+
 @app.route('/records')
 @login_required
 def records():
@@ -2047,8 +2068,8 @@ def add_record():
                       f'has_errors={len(form_errors) > 0}, has_prefill={len(form_data) > 0}, ' +
                       f'selected_students_count={len(selected_students)}')
         
-        # 查询课程安排供选择（仅展示进行中的课程）
-        schedules = db_session.query(Schedule).filter(Schedule.status == '进行中').all()
+        # 查询课程安排供选择（仅展示进行中且当前用户可见的课程）
+        schedules = get_visible_schedules(db_session)
         
         # 构建学生查询，支持搜索过滤
         student_query = db_session.query(Student)
@@ -2121,8 +2142,8 @@ def add_record():
 def batch_add_records_get():
     db_session = Session()
     try:
-        # 获取所有进行中的课程安排供选择
-        schedules = db_session.query(Schedule).filter(Schedule.status == '进行中').all()
+        # 获取进行中且当前用户可见的课程安排供选择
+        schedules = get_visible_schedules(db_session)
         
         # 获取当前筛选参数并传递到模板
         current_teacher = request.args.get('teacher', '全部')
@@ -2404,9 +2425,9 @@ def edit_record(record_id):
                 sort_order_param = request.args.get('sort_order', 'desc')
                 return redirect(url_for('edit_record', record_id=record_id, teacher=teacher_filter, search=search_term, page=page_num, per_page=per_page_num, sort_by=sort_by_param, sort_order=sort_order_param))
         
-        # 获取所有学生和进行中的课程安排供选择
+        # 获取所有学生和进行中且当前用户可见的课程安排供选择
         students = db_session.query(Student).all()
-        schedules = db_session.query(Schedule).filter(Schedule.status == '进行中').all()
+        schedules = get_visible_schedules(db_session)
         
         # 获取当前筛选和排序参数
         current_teacher = request.args.get('teacher', '全部')
