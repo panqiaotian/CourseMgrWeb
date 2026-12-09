@@ -1170,6 +1170,11 @@ def schedules():
         if status_filter not in ('全部', '进行中', '已归档'):
             status_filter = '进行中'
         
+        # 老师默认只筛选自己的课程安排（仍可手动切换查看其他教师/全部），管理员默认全部
+        current_teacher_name = resolve_current_teacher_name(db_session)
+        if current_teacher_name and 'teacher' not in request.args:
+            teacher_filter = current_teacher_name
+        
         # 验证分页参数
         page, per_page, search = validate_pagination_params(page, per_page, search)
         
@@ -1524,24 +1529,32 @@ def batch_archive_schedules():
                             status=request.args.get('status', '进行中')))
 
 # 课程记录路由
+def resolve_current_teacher_name(db_session):
+    """解析当前登录老师账号对应的教师姓名；管理员返回 None。
+    优先通过 teachers.user_id 关联的教师档案匹配（直接查表，避免游离对象懒加载失败），
+    未关联时退而用账号姓名匹配。
+    """
+    if hasattr(current_user, 'role') and current_user.role == 'admin':
+        return None
+    teacher_name = None
+    try:
+        teacher = db_session.query(Teacher).filter_by(user_id=current_user.id).first()
+        if teacher:
+            teacher_name = teacher.name
+    except Exception:
+        teacher_name = None
+    if not teacher_name:
+        teacher_name = current_user.name
+    return teacher_name
+
 def get_visible_schedules(db_session):
     """获取课程记录表单可选的课程安排列表：
     - 管理员：所有进行中的课程
-    - 老师：仅自己进行中的课程（优先按关联教师档案匹配，其次按账号姓名匹配）
+    - 老师：仅自己进行中的课程
     """
     query = db_session.query(Schedule).filter(Schedule.status == '进行中')
-    if not hasattr(current_user, 'role') or current_user.role != 'admin':
-        teacher_name = None
-        # 优先通过用户账号关联的教师档案匹配（直接查表，避免游离对象懒加载失败）
-        try:
-            teacher = db_session.query(Teacher).filter_by(user_id=current_user.id).first()
-            if teacher:
-                teacher_name = teacher.name
-        except Exception:
-            teacher_name = None
-        # 未关联教师档案时，退而用账号姓名匹配
-        if not teacher_name:
-            teacher_name = current_user.name
+    teacher_name = resolve_current_teacher_name(db_session)
+    if teacher_name:
         query = query.filter(Schedule.teacher == teacher_name)
     return query.all()
 
@@ -1556,6 +1569,11 @@ def records():
         teacher_filter = request.args.get('teacher', '全部')
         semester_filter = request.args.get('semester', '', type=str)
         search = request.args.get('search', '', type=str)
+        
+        # 老师默认只筛选自己的课程记录（仍可手动切换查看其他教师/全部），管理员默认全部
+        current_teacher_name = resolve_current_teacher_name(db_session)
+        if current_teacher_name and 'teacher' not in request.args:
+            teacher_filter = current_teacher_name
         
         # 构建查询
         query = db_session.query(CourseRecord)
